@@ -174,3 +174,43 @@ test('tickFire keeps fireCount stable when no time passes', () => {
   tickFire(t, 0);
   assert.strictEqual(t.fireCount, initial);
 });
+
+const { dropSand } = require('../js/terrain.js');
+
+test('dropSand: a floating pixel falls down toward solid ground', () => {
+  const g = allocGameData(balance);
+  const t = g.terrains[0];
+  for (let i = 3; i < t.pixels.length; i += 4) t.pixels[i] = 0;
+  const col = 100;
+  const colOff = col * balance.TERRAIN_RES;
+  for (let row = balance.TERRAIN_RES - 50; row < balance.TERRAIN_RES; row++) {
+    const p = (colOff + row) * 4;
+    t.pixels[p] = 100; t.pixels[p+1] = 100; t.pixels[p+2] = 100; t.pixels[p+3] = 255;
+  }
+  const floatingRow = 20;
+  const fp = (colOff + floatingRow) * 4;
+  t.pixels[fp] = 255; t.pixels[fp+1] = 0; t.pixels[fp+2] = 0; t.pixels[fp+3] = 255;
+  t.heightsDirty = true;
+
+  let moved = true, iterations = 0;
+  while (moved && iterations < 1000) {
+    moved = dropSand(t, balance);
+    iterations++;
+  }
+  assert.ok(iterations < 1000, 'dropSand should converge');
+  assert.strictEqual(t.pixels[fp + 3], 0, 'original floating pixel position should be empty');
+  const newTopRow = balance.TERRAIN_RES - 51;
+  const ntp = (colOff + newTopRow) * 4;
+  assert.strictEqual(t.pixels[ntp + 3], 255, 'pixel landed on top of the floor');
+  assert.strictEqual(t.dirty, true);
+  assert.strictEqual(t.heightsDirty, true);
+});
+
+test('dropSand returns false when nothing moves', () => {
+  const g = allocGameData(balance);
+  const t = g.terrains[0];
+  generateTerrain(t, 0, [60, 181, 158], g.randomTable, balance);
+  for (let i = 0; i < 10; i++) dropSand(t, balance);
+  const moved = dropSand(t, balance);
+  assert.strictEqual(moved, false);
+});

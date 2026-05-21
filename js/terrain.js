@@ -184,6 +184,34 @@ function tickFire(terrain, dt) {
   if (changed) terrain.dirty = true;
 }
 
+function dropSand(terrain, balance) {
+  const RES = balance.TERRAIN_RES;
+  const pixels = terrain.pixels;
+  let moved = false;
+  for (let it = 0; it < 4; it++) {
+    for (let col = 0; col < RES; col++) {
+      const colOff = col * RES;
+      for (let row = RES - 1; row > 0; row--) {
+        const pBelow = (colOff + row) * 4;
+        const pAbove = (colOff + row - 1) * 4;
+        if (pixels[pBelow + 3] === 0 && pixels[pAbove + 3] === 255) {
+          pixels[pBelow    ] = pixels[pAbove    ];
+          pixels[pBelow + 1] = pixels[pAbove + 1];
+          pixels[pBelow + 2] = pixels[pAbove + 2];
+          pixels[pBelow + 3] = 255;
+          pixels[pAbove + 3] = 0;
+          moved = true;
+        }
+      }
+    }
+  }
+  if (moved) {
+    terrain.dirty = true;
+    terrain.heightsDirty = true;
+  }
+  return moved;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { generateTerrain, recomputeHeights, getYForX, checkCollision, explode, tickFire };
+  module.exports = { generateTerrain, recomputeHeights, getYForX, checkCollision, explode, tickFire, dropSand };
 }
