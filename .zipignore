@@ -1,0 +1,12 @@
+.git/*
+.superpowers/*
+.DS_Store
+test/*
+docs/*
+dev-server.js
+package.json
+CLAUDE.md
+.zipignore
+gen-thumbnail.js
+screenshot*.js
+*.test.js
