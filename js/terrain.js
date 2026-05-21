@@ -114,6 +114,50 @@ function checkCollision(terrain, xFrac, yFrac, balance) {
   return terrain.pixels[p] === 255;
 }
 
+function explode(terrain, xFrac, yFrac, radius, balance) {
+  if (xFrac < 0 || xFrac >= 1 || yFrac < 0 || yFrac >= 1) return;
+  const RES = balance.TERRAIN_RES;
+  const pixels = terrain.pixels;
+  const fireIdx = terrain.fireIdx;
+  const fireTime = terrain.fireTime;
+  const centerCol = (xFrac * RES) | 0;
+  const centerRow = ((1 - yFrac) * RES) | 0;
+  const rSquared = radius * radius;
+  const outerR = (radius * 1.2) | 0;
+  const outerRSq = outerR * outerR;
+
+  for (let u = centerCol - outerR; u <= centerCol + outerR; u++) {
+    if (u < 0 || u >= RES) continue;
+    const uOff = u * RES;
+    const dx = centerCol - u;
+    const dx2 = dx * dx;
+    for (let v = centerRow - outerR; v <= centerRow + outerR; v++) {
+      if (v < 0 || v >= RES) continue;
+      const dy = centerRow - v;
+      const distSq = dx2 + dy * dy;
+      const idx = uOff + v;
+      const p = idx * 4;
+      if (distSq < rSquared) {
+        pixels[p    ] = 255;
+        pixels[p + 1] = 0;
+        pixels[p + 2] = 0;
+        pixels[p + 3] = 255;
+        fireIdx[terrain.fireCount] = idx;
+        fireTime[terrain.fireCount] = 0.5;
+        terrain.fireCount++;
+      } else if (distSq < outerRSq && pixels[p + 3] === 255) {
+        const ratio = (distSq - rSquared) / (outerRSq - rSquared) * 0.5 + 0.5;
+        pixels[p    ] = (pixels[p    ] * ratio) | 0;
+        pixels[p + 1] = (pixels[p + 1] * ratio) | 0;
+        pixels[p + 2] = (pixels[p + 2] * ratio) | 0;
+      }
+    }
+  }
+
+  terrain.dirty = true;
+  terrain.heightsDirty = true;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { generateTerrain, recomputeHeights, getYForX, checkCollision };
+  module.exports = { generateTerrain, recomputeHeights, getYForX, checkCollision, explode };
 }

@@ -110,3 +110,37 @@ test('checkCollision returns false for out-of-bounds coords', () => {
   assert.strictEqual(checkCollision(t,  0.5, -0.1, balance), false);
   assert.strictEqual(checkCollision(t,  0.5,  1.1, balance), false);
 });
+
+const { explode } = require('../js/terrain.js');
+
+test('explode punches a hole + adds fire pixels at center', () => {
+  const g = allocGameData(balance);
+  const t = g.terrains[0];
+  generateTerrain(t, 0, [60, 181, 158], g.randomTable, balance);
+  const col = 256;
+  const row = t.heights[col] + 60;
+  const xFrac = col / balance.TERRAIN_RES;
+  const yFrac = 1 - row / balance.TERRAIN_RES;
+  const radius = balance.BULLET_RADIUS_PX;
+  assert.strictEqual(checkCollision(t, xFrac, yFrac, balance), true);
+  explode(t, xFrac, yFrac, radius, balance);
+  assert.strictEqual(t.dirty, true);
+  assert.strictEqual(t.heightsDirty, true);
+  const expectedMin = Math.floor(Math.PI * radius * radius * 0.5);
+  assert.ok(t.fireCount >= expectedMin,
+    `fireCount ${t.fireCount} too low (expected >= ${expectedMin})`);
+  const p = (col * balance.TERRAIN_RES + row) * 4;
+  assert.strictEqual(t.pixels[p + 3], 255, 'center should be opaque (fire)');
+  assert.strictEqual(t.pixels[p], 255, 'center R should be 255 (fire)');
+});
+
+test('explode outside the buffer does nothing', () => {
+  const g = allocGameData(balance);
+  const t = g.terrains[0];
+  generateTerrain(t, 0, [60, 181, 158], g.randomTable, balance);
+  const snapshot = new Uint8ClampedArray(t.pixels);
+  explode(t, -0.5, 0.5, balance.BULLET_RADIUS_PX, balance);
+  for (let i = 0; i < snapshot.length; i++) {
+    assert.strictEqual(snapshot[i], t.pixels[i], `pixel ${i} changed`);
+  }
+});
