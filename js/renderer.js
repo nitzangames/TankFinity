@@ -153,22 +153,41 @@ function render(gameData, balance) {
   ctx.fillRect(0, H - 200, W, 200);
 
   // 5) Tanks
+  // Aspect-preserving sprite math derived from source PNG dimensions
+  // (tank-body: 256x115, tank-turret: 192x26). Targets a body display width
+  // of 144 px and turret display width of 96 px.
+  const tankBodySprite = RENDERER.sprites.tankBody;
+  const tankTurretSprite = RENDERER.sprites.tankTurret;
+  const bodyW = 144;
+  const bodyH = bodyW * (tankBodySprite.naturalHeight / tankBodySprite.naturalWidth);
+  const turretW = 96;
+  const turretH = turretW * (tankTurretSprite.naturalHeight / tankTurretSprite.naturalWidth);
+  // Pivot of the turret (in source pixels): roughly (8, 13) for a 192x26 sprite
+  // — base at the LEFT, vertical center. Scaled to display dims:
+  const turretPivotX = turretW * (8 / tankTurretSprite.naturalWidth);
+  const turretPivotY = turretH * (13 / tankTurretSprite.naturalHeight);
   for (let ti = 0; ti < 2; ti++) {
     const tk = gameData.tank[ti];
     if (tk.x < -200 || tk.x > W + 200) continue;
     ctx.save();
     ctx.translate(tk.x, tk.y);
-    ctx.drawImage(RENDERER.sprites.tankBody, -72, -42, 144, 84);
+    // Body centered on tank position.
+    ctx.drawImage(tankBodySprite, -bodyW / 2, -bodyH / 2, bodyW, bodyH);
+    // Turret mounts slightly inside the top of the hull (overlap by 8 px).
     ctx.save();
-    ctx.translate(0, -38);
+    ctx.translate(0, -bodyH / 2 + 8);
     ctx.rotate(tk.turretAngleRad);
-    ctx.drawImage(RENDERER.sprites.tankTurret, -8, -16, 80, 32);
+    // Draw so that the turret's left-center pivot sits at the rotation origin.
+    ctx.drawImage(tankTurretSprite, -turretPivotX, -turretPivotY, turretW, turretH);
     ctx.restore();
     ctx.restore();
   }
 
   // 6) Castles
-  const CASTLE_W = 240, CASTLE_H = 280;
+  // Castle PNGs are 256x256 squares. Display at 200x200 with the bottom
+  // aligned to cs.y, then shifted up by 30 px (matches prior offset style).
+  const CASTLE_W = 200;
+  const CASTLE_H = 200;
   for (let ti = 0; ti < 2; ti++) {
     const cs = gameData.castle[ti];
     if (!cs.alive) continue;
@@ -181,25 +200,30 @@ function render(gameData, balance) {
     }
   }
 
-  // 7) Bullets
+  // 7) Bullets (bullet.png is 64x64 square; display 28x28)
+  const bulletW = 28, bulletH = 28;
   for (let i = 0; i < gameData.bulletAlive.length; i++) {
     if (!gameData.bulletAlive[i]) continue;
-    ctx.drawImage(RENDERER.sprites.bullet, gameData.bulletPosX[i] - 12, gameData.bulletPosY[i] - 12, 24, 24);
+    ctx.drawImage(RENDERER.sprites.bullet, gameData.bulletPosX[i] - bulletW / 2, gameData.bulletPosY[i] - bulletH / 2, bulletW, bulletH);
   }
 
-  // 8) Debris
+  // 8) Debris (debris-*.png is 128x160, aspect 0.8; display 28 wide)
+  const debrisSprite0 = RENDERER.sprites.debris[0];
+  const debrisW = 28;
+  const debrisH = debrisW * (debrisSprite0.naturalHeight / debrisSprite0.naturalWidth);
   for (let i = 0; i < gameData.debrisAlive.length; i++) {
     if (!gameData.debrisAlive[i]) continue;
     ctx.save();
     ctx.translate(gameData.debrisPosX[i], gameData.debrisPosY[i]);
     ctx.rotate(gameData.debrisRot[i]);
-    ctx.drawImage(RENDERER.sprites.debris[i % 4], -12, -12, 24, 24);
+    ctx.drawImage(RENDERER.sprites.debris[i % 4], -debrisW / 2, -debrisH / 2, debrisW, debrisH);
     ctx.restore();
   }
 
-  // 9) Aim line + preview dots
+  // 9) Aim line + preview dots (aim-circle / aim-arrow are 256x256 squares)
   if (gameData.aimVisible) {
-    ctx.drawImage(RENDERER.sprites.aimStart, gameData.pointerDownX - 24, gameData.pointerDownY - 24, 48, 48);
+    const aimCircleW = 56, aimCircleH = 56;
+    ctx.drawImage(RENDERER.sprites.aimStart, gameData.pointerDownX - aimCircleW / 2, gameData.pointerDownY - aimCircleH / 2, aimCircleW, aimCircleH);
     if (gameData.previewVisible) {
       for (let i = 0; i < balance.PREVIEW_DOTS; i++) {
         ctx.drawImage(RENDERER.sprites.previewDot, gameData.previewDotsX[i] - 8, gameData.previewDotsY[i] - 8);
@@ -213,10 +237,11 @@ function render(gameData, balance) {
       const dx = gameData.pointerX - gameData.pointerDownX;
       const dy = gameData.pointerY - gameData.pointerDownY;
       const angle = Math.atan2(dy, dx);
+      const aimArrowW = 56, aimArrowH = 56;
       ctx.save();
       ctx.translate(gameData.pointerX, gameData.pointerY);
       ctx.rotate(angle + Math.PI / 2);
-      ctx.drawImage(RENDERER.sprites.aimEnd, -24, -24, 48, 48);
+      ctx.drawImage(RENDERER.sprites.aimEnd, -aimArrowW / 2, -aimArrowH / 2, aimArrowW, aimArrowH);
       ctx.restore();
     }
   }
