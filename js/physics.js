@@ -35,6 +35,28 @@ function liveBulletCount(g) {
   return n;
 }
 
+function castleHitTest(x, y, castle, radius) {
+  const dx = x - castle.x, dy = y - castle.y;
+  return (dx*dx + dy*dy) < radius * radius;
+}
+
+function previewTrajectory(g, balance, x, y, vx, vy) {
+  const dt = 1 / 60;
+  let px = x, py = y, pvx = vx, pvy = vy;
+  let dotIdx = 0;
+  const total = balance.PREVIEW_DOTS * balance.PREVIEW_STEP_FRAMES;
+  for (let i = 0; i < total; i++) {
+    px += pvx * dt;
+    py += pvy * dt;
+    pvy += balance.GRAVITY * dt;
+    if (i % balance.PREVIEW_STEP_FRAMES === 0) {
+      g.previewDotsX[dotIdx] = px;
+      g.previewDotsY[dotIdx] = py;
+      dotIdx++;
+    }
+  }
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { spawnBullet, despawnBullet, stepBullets, liveBulletCount };
+  module.exports = { spawnBullet, despawnBullet, stepBullets, liveBulletCount, castleHitTest, previewTrajectory };
 }

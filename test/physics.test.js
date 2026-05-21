@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { balance } = require('../js/constants.js');
 const { allocGameData } = require('../js/game-data.js');
-const { spawnBullet, stepBullets } = require('../js/physics.js');
+const { spawnBullet, stepBullets, castleHitTest, previewTrajectory } = require('../js/physics.js');
 
 test('spawnBullet returns slot index and marks alive', () => {
   const g = allocGameData(balance);
@@ -36,4 +36,26 @@ test('stepBullets integrates parabolic trajectory; analytic apex height within 2
   const apexY = 500 - 2.0;
   assert.ok(Math.abs(maxY - apexY) < 0.05,
     `apex y = ${maxY}, expected near ${apexY}`);
+});
+
+test('castleHitTest: bullet within radius is a hit', () => {
+  const castle = { x: 500, y: 1000 };
+  const radius = 54;
+  assert.strictEqual(castleHitTest(500, 1000, castle, radius), true);
+  assert.strictEqual(castleHitTest(500 + radius - 1, 1000, castle, radius), true);
+  assert.strictEqual(castleHitTest(500 + radius + 1, 1000, castle, radius), false);
+  assert.strictEqual(castleHitTest(0, 0, castle, radius), false);
+});
+
+test('previewTrajectory writes PREVIEW_DOTS samples deterministically', () => {
+  const g = allocGameData(balance);
+  previewTrajectory(g, balance, 100, 500, 200, -400);
+  for (let i = 0; i < balance.PREVIEW_DOTS; i++) {
+    assert.ok(!Number.isNaN(g.previewDotsX[i]));
+    assert.ok(!Number.isNaN(g.previewDotsY[i]));
+  }
+  for (let i = 1; i < balance.PREVIEW_DOTS; i++) {
+    assert.ok(g.previewDotsX[i] > g.previewDotsX[i-1],
+      `dot ${i} x=${g.previewDotsX[i]} not > prev ${g.previewDotsX[i-1]}`);
+  }
 });
