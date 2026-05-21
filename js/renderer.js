@@ -141,10 +141,10 @@ function render(gameData, balance) {
   const W = balance.CANVAS_W, H = balance.CANVAS_H;
   const color = _colorForLevel(gameData.currentLevel, PALETTE_RGB);
 
-  // 1) Sky
-  const skyR = Math.min(255, (color[0] * 1.3) | 0);
-  const skyG = Math.min(255, (color[1] * 1.3) | 0);
-  const skyB = Math.min(255, (color[2] * 1.3) | 0);
+  // 1) Sky — clearly lighter than the terrain's highlight band
+  const skyR = Math.min(255, (color[0] * 1.5) | 0);
+  const skyG = Math.min(255, (color[1] * 1.5) | 0);
+  const skyB = Math.min(255, (color[2] * 1.5) | 0);
   ctx.fillStyle = `rgb(${skyR},${skyG},${skyB})`;
   ctx.fillRect(0, 0, W, H);
 
@@ -155,9 +155,8 @@ function render(gameData, balance) {
     ctx.drawImage(t.offscreen, t.worldX - W / 2, balance.TERRAIN_AREA_TOP_Y, W, balance.TERRAIN_AREA_H);
   }
 
-  // 4) Ground band
-  const grR = (color[0] * 0.75) | 0, grG = (color[1] * 0.75) | 0, grB = (color[2] * 0.75) | 0;
-  ctx.fillStyle = `rgb(${grR},${grG},${grB})`;
+  // 4) Ground band — matches the darkest part of the terrain (base palette color)
+  ctx.fillStyle = `rgb(${color[0]},${color[1]},${color[2]})`;
   ctx.fillRect(0, balance.TERRAIN_AREA_TOP_Y + balance.TERRAIN_AREA_H, W, H - (balance.TERRAIN_AREA_TOP_Y + balance.TERRAIN_AREA_H));
 
   // 5) Tanks
