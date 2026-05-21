@@ -129,7 +129,7 @@ test('explode punches a hole + adds fire pixels at center', () => {
   const expectedMin = Math.floor(Math.PI * radius * radius * 0.5);
   assert.ok(t.fireCount >= expectedMin,
     `fireCount ${t.fireCount} too low (expected >= ${expectedMin})`);
-  const p = (col * balance.TERRAIN_RES + row) * 4;
+  const p = (row * balance.TERRAIN_RES + col) * 4;
   assert.strictEqual(t.pixels[p + 3], 255, 'center should be opaque (fire)');
   assert.strictEqual(t.pixels[p], 255, 'center R should be 255 (fire)');
 });
@@ -159,7 +159,7 @@ test('tickFire fades and compacts fireIdx in place', () => {
   assert.ok(initialCount > 0);
   for (let i = 0; i < 60; i++) tickFire(t, 0.01);
   assert.strictEqual(t.fireCount, 0, 'all fire pixels expired');
-  const p = (col * balance.TERRAIN_RES + row) * 4;
+  const p = (row * balance.TERRAIN_RES + col) * 4;
   assert.strictEqual(t.pixels[p + 3], 0, 'center should be transparent after fire expires');
   assert.strictEqual(t.dirty, true);
 });
@@ -182,13 +182,13 @@ test('dropSand: a floating pixel falls down toward solid ground', () => {
   const t = g.terrains[0];
   for (let i = 3; i < t.pixels.length; i += 4) t.pixels[i] = 0;
   const col = 100;
-  const colOff = col * balance.TERRAIN_RES;
-  for (let row = balance.TERRAIN_RES - 50; row < balance.TERRAIN_RES; row++) {
-    const p = (colOff + row) * 4;
+  const RES = balance.TERRAIN_RES;
+  for (let row = RES - 50; row < RES; row++) {
+    const p = (row * RES + col) * 4;
     t.pixels[p] = 100; t.pixels[p+1] = 100; t.pixels[p+2] = 100; t.pixels[p+3] = 255;
   }
   const floatingRow = 20;
-  const fp = (colOff + floatingRow) * 4;
+  const fp = (floatingRow * RES + col) * 4;
   t.pixels[fp] = 255; t.pixels[fp+1] = 0; t.pixels[fp+2] = 0; t.pixels[fp+3] = 255;
   t.heightsDirty = true;
 
@@ -199,8 +199,8 @@ test('dropSand: a floating pixel falls down toward solid ground', () => {
   }
   assert.ok(iterations < 1000, 'dropSand should converge');
   assert.strictEqual(t.pixels[fp + 3], 0, 'original floating pixel position should be empty');
-  const newTopRow = balance.TERRAIN_RES - 51;
-  const ntp = (colOff + newTopRow) * 4;
+  const newTopRow = RES - 51;
+  const ntp = (newTopRow * RES + col) * 4;
   assert.strictEqual(t.pixels[ntp + 3], 255, 'pixel landed on top of the floor');
   assert.strictEqual(t.dirty, true);
   assert.strictEqual(t.heightsDirty, true);

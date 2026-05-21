@@ -1,6 +1,6 @@
 // terrain.js — pure pixel-buffer operations.
 // Coordinate convention: col = x * RES (left→right), row = (1 - y) * RES (top→down).
-// Pixel layout: [col * RES + row] * 4 + {0:R, 1:G, 2:B, 3:A}.
+// Pixel layout: [row * RES + col] * 4 + {0:R, 1:G, 2:B, 3:A}  — row-major, matches ImageData.
 // `heights[col]` stores the row index of the topmost solid pixel (smaller = higher).
 
 function generateTerrain(terrain, levelSection, colorRGB, randomTable, balance) {
@@ -56,9 +56,8 @@ function generateTerrain(terrain, levelSection, colorRGB, randomTable, balance) 
     const top = heights[col] | 0;
     const colHeight = RES - top;        // total solid rows in this column
     const highlightEnd = top + ((colHeight / 4) | 0);
-    const colOffset = col * RES;
     for (let row = top; row < highlightEnd; row++) {
-      const p = (colOffset + row) * 4;
+      const p = (row * RES + col) * 4;
       // Gradient: lerp toward base color across the highlight band (matches Unity's ratio walk).
       const t = (row - top) / Math.max(1, (highlightEnd - top));
       pixels[p    ] = (hiR * (1 - t) + loR * t) | 0;
@@ -67,7 +66,7 @@ function generateTerrain(terrain, levelSection, colorRGB, randomTable, balance) 
       pixels[p + 3] = 255;
     }
     for (let row = highlightEnd; row < RES; row++) {
-      const p = (colOffset + row) * 4;
+      const p = (row * RES + col) * 4;
       pixels[p    ] = loR;
       pixels[p + 1] = loG;
       pixels[p + 2] = loB;
@@ -89,10 +88,9 @@ function recomputeHeights(terrain, balance) {
   const pixels = terrain.pixels;
   const heights = terrain.heights;
   for (let col = 0; col < RES; col++) {
-    const colOffset = col * RES;
     let top = RES;
     for (let row = 0; row < RES; row++) {
-      if (pixels[(colOffset + row) * 4 + 3] === 255) { top = row; break; }
+      if (pixels[(row * RES + col) * 4 + 3] === 255) { top = row; break; }
     }
     heights[col] = top;
   }
@@ -110,7 +108,7 @@ function checkCollision(terrain, xFrac, yFrac, balance) {
   const RES = balance.TERRAIN_RES;
   const col = (xFrac * RES) | 0;
   const row = ((1 - yFrac) * RES) | 0;
-  const p = (col * RES + row) * 4 + 3;
+  const p = (row * RES + col) * 4 + 3;
   return terrain.pixels[p] === 255;
 }
 
@@ -128,14 +126,13 @@ function explode(terrain, xFrac, yFrac, radius, balance) {
 
   for (let u = centerCol - outerR; u <= centerCol + outerR; u++) {
     if (u < 0 || u >= RES) continue;
-    const uOff = u * RES;
     const dx = centerCol - u;
     const dx2 = dx * dx;
     for (let v = centerRow - outerR; v <= centerRow + outerR; v++) {
       if (v < 0 || v >= RES) continue;
       const dy = centerRow - v;
       const distSq = dx2 + dy * dy;
-      const idx = uOff + v;
+      const idx = v * RES + u;  // row-major: row=v, col=u
       const p = idx * 4;
       if (distSq < rSquared) {
         pixels[p    ] = 255;
@@ -190,10 +187,9 @@ function dropSand(terrain, balance) {
   let moved = false;
   for (let it = 0; it < 4; it++) {
     for (let col = 0; col < RES; col++) {
-      const colOff = col * RES;
       for (let row = RES - 1; row > 0; row--) {
-        const pBelow = (colOff + row) * 4;
-        const pAbove = (colOff + row - 1) * 4;
+        const pBelow = (row * RES + col) * 4;
+        const pAbove = ((row - 1) * RES + col) * 4;
         if (pixels[pBelow + 3] === 0 && pixels[pAbove + 3] === 255) {
           pixels[pBelow    ] = pixels[pAbove    ];
           pixels[pBelow + 1] = pixels[pAbove + 1];
