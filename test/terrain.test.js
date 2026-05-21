@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { balance } = require('../js/constants.js');
 const { allocGameData } = require('../js/game-data.js');
-const { generateTerrain } = require('../js/terrain.js');
+const { generateTerrain, getYForX, recomputeHeights } = require('../js/terrain.js');
 
 test('generateTerrain fills pixels deterministically for a given seed', () => {
   const g = allocGameData(balance);
@@ -56,5 +56,30 @@ test('generateTerrain: every column has at least one solid pixel and no NaN', ()
   for (let c = 0; c < balance.TERRAIN_RES; c++) {
     assert.ok(!Number.isNaN(t.heights[c]), `heights[${c}] is NaN`);
     assert.ok(t.heights[c] >= 0 && t.heights[c] < balance.TERRAIN_RES, `heights[${c}] = ${t.heights[c]} out of range`);
+  }
+});
+
+test('getYForX returns row of topmost solid pixel; matches heights[] cache', () => {
+  const g = allocGameData(balance);
+  const t = g.terrains[0];
+  generateTerrain(t, 0, [60, 181, 158], g.randomTable, balance);
+  for (const xFrac of [0.1, 0.25, 0.5, 0.75, 0.9]) {
+    const col = Math.min(balance.TERRAIN_RES - 1, Math.max(0, (xFrac * balance.TERRAIN_RES) | 0));
+    const cached = t.heights[col];
+    const computed = getYForX(t, xFrac, balance);
+    assert.strictEqual(computed, cached, `mismatch at xFrac=${xFrac}, col=${col}`);
+  }
+});
+
+test('recomputeHeights rebuilds heights[] from pixels and clears heightsDirty', () => {
+  const g = allocGameData(balance);
+  const t = g.terrains[0];
+  generateTerrain(t, 0, [60, 181, 158], g.randomTable, balance);
+  t.heights.fill(0);
+  t.heightsDirty = true;
+  recomputeHeights(t, balance);
+  assert.strictEqual(t.heightsDirty, false);
+  for (let col = 0; col < balance.TERRAIN_RES; col++) {
+    assert.ok(t.heights[col] >= 0 && t.heights[col] < balance.TERRAIN_RES);
   }
 });

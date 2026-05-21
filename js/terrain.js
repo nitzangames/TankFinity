@@ -84,6 +84,27 @@ function generateTerrain(terrain, levelSection, colorRGB, randomTable, balance) 
   terrain.heightsDirty = false;
 }
 
+function recomputeHeights(terrain, balance) {
+  const RES = balance.TERRAIN_RES;
+  const pixels = terrain.pixels;
+  const heights = terrain.heights;
+  for (let col = 0; col < RES; col++) {
+    const colOffset = col * RES;
+    let top = RES;
+    for (let row = 0; row < RES; row++) {
+      if (pixels[(colOffset + row) * 4 + 3] === 255) { top = row; break; }
+    }
+    heights[col] = top;
+  }
+  terrain.heightsDirty = false;
+}
+
+function getYForX(terrain, xFrac, balance) {
+  if (terrain.heightsDirty) recomputeHeights(terrain, balance);
+  const col = Math.min(balance.TERRAIN_RES - 1, Math.max(0, (xFrac * balance.TERRAIN_RES) | 0));
+  return terrain.heights[col];
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { generateTerrain };
+  module.exports = { generateTerrain, recomputeHeights, getYForX };
 }
