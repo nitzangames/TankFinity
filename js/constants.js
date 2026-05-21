@@ -1,4 +1,4 @@
-const VERSION = 'v0.1.7';
+const VERSION = 'v0.1.8';
 
 const PALETTE_RGB = [
   [60,  181, 158],   // teal       (#3CB59E)
@@ -13,6 +13,11 @@ const balance = {
   // Canvas
   CANVAS_W: 1080,
   CANVAS_H: 1920,
+
+  // Terrain area (matches Unity: 1080x1080 square centered vertically in the
+  // 1080x1920 canvas, so sky shows above and a ground band shows below).
+  TERRAIN_AREA_TOP_Y: 420,    // (CANVAS_H - CANVAS_W) / 2
+  TERRAIN_AREA_H: 1080,       // === CANVAS_W
 
   // Terrain
   TERRAIN_RES: 512,
@@ -29,7 +34,7 @@ const balance = {
   // Bullet
   BULLET_RADIUS_PX: 32,
   CASTLE_HIT_RADIUS_PX: 54,
-  FLOOR_Y: 1920,
+  FLOOR_Y: 1500,
   // Tuned during impl: with drag clampedMag (px) used directly as velocity
   // (AIM_POWER_SCALE = 1.0), the spec's GRAVITY = 1.0 produced effectively-
   // zero arc and bullets flew straight off the playfield. A ~400 px drag at

@@ -34,8 +34,8 @@ function _placeEntities(gameData, balance, terrainIdx) {
   const topRowCastle = getYForX(t, xFracCastle, balance);
   const xT = (t.worldX - balance.CANVAS_W / 2) + xFracTank   * balance.CANVAS_W;
   const xC = (t.worldX - balance.CANVAS_W / 2) + xFracCastle * balance.CANVAS_W;
-  const yT = (topRowTank   / balance.TERRAIN_RES) * balance.CANVAS_H;
-  const yC = (topRowCastle / balance.TERRAIN_RES) * balance.CANVAS_H;
+  const yT = balance.TERRAIN_AREA_TOP_Y + (topRowTank   / balance.TERRAIN_RES) * balance.TERRAIN_AREA_H;
+  const yC = balance.TERRAIN_AREA_TOP_Y + (topRowCastle / balance.TERRAIN_RES) * balance.TERRAIN_AREA_H;
   gameData.tank[terrainIdx].x = xT;
   gameData.tank[terrainIdx].y = yT;
   gameData.castle[terrainIdx].x = xC;
@@ -76,7 +76,7 @@ function _tickFiring(gameData, balance, dt) {
     }
     if (!shouldExplode) {
       const xFrac = (x - (active.worldX - balance.CANVAS_W / 2)) / balance.CANVAS_W;
-      const yFrac = 1 - (y / balance.CANVAS_H);
+      const yFrac = 1 - (y - balance.TERRAIN_AREA_TOP_Y) / balance.TERRAIN_AREA_H;
       if (xFrac > 0 && xFrac < 1 && yFrac > 0 && yFrac < 1 && checkCollision(active, xFrac, yFrac, balance)) {
         shouldExplode = true;
         if (castle.alive && castleHitTest(x, y, castle, balance.BULLET_RADIUS_PX + balance.CASTLE_HIT_RADIUS_PX)) {
@@ -90,7 +90,7 @@ function _tickFiring(gameData, balance, dt) {
     }
     if (shouldExplode) {
       const xFrac = (x - (active.worldX - balance.CANVAS_W / 2)) / balance.CANVAS_W;
-      const yFrac = 1 - (y / balance.CANVAS_H);
+      const yFrac = 1 - (y - balance.TERRAIN_AREA_TOP_Y) / balance.TERRAIN_AREA_H;
       explode(active, xFrac, yFrac, balance.BULLET_RADIUS_PX, balance);
       despawnBullet(gameData, i);
       sfxExplosion();
@@ -119,8 +119,8 @@ function _tickDropSand(gameData, balance, dt) {
   const xFracCastle = balance.CASTLE_X_FRAC;
   const topRowTank   = getYForX(active, xFracTank,   balance);
   const topRowCastle = getYForX(active, xFracCastle, balance);
-  const targetTankY   = (topRowTank   / balance.TERRAIN_RES) * balance.CANVAS_H;
-  const targetCastleY = (topRowCastle / balance.TERRAIN_RES) * balance.CANVAS_H;
+  const targetTankY   = balance.TERRAIN_AREA_TOP_Y + (topRowTank   / balance.TERRAIN_RES) * balance.TERRAIN_AREA_H;
+  const targetCastleY = balance.TERRAIN_AREA_TOP_Y + (topRowCastle / balance.TERRAIN_RES) * balance.TERRAIN_AREA_H;
   let entitiesSettling = false;
   if (Math.abs(tk.y - targetTankY) > 0.5) {
     tk.y += (targetTankY - tk.y) * Math.min(1, dt * 2);

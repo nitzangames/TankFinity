@@ -144,13 +144,13 @@ function render(gameData, balance) {
   for (let ti = 0; ti < 2; ti++) {
     const t = gameData.terrains[ti];
     _blitTerrainIfDirty(t);
-    ctx.drawImage(t.offscreen, t.worldX - W / 2, 0, W, H);
+    ctx.drawImage(t.offscreen, t.worldX - W / 2, balance.TERRAIN_AREA_TOP_Y, W, balance.TERRAIN_AREA_H);
   }
 
   // 4) Ground band
   const grR = (color[0] * 0.75) | 0, grG = (color[1] * 0.75) | 0, grB = (color[2] * 0.75) | 0;
   ctx.fillStyle = `rgb(${grR},${grG},${grB})`;
-  ctx.fillRect(0, H - 200, W, 200);
+  ctx.fillRect(0, balance.TERRAIN_AREA_TOP_Y + balance.TERRAIN_AREA_H, W, H - (balance.TERRAIN_AREA_TOP_Y + balance.TERRAIN_AREA_H));
 
   // 5) Tanks
   // Aspect-preserving sprite math derived from source PNG dimensions
