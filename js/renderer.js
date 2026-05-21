@@ -4,13 +4,16 @@ const RENDERER = {
     tankBody: null,
     tankTurret: null,
     castle: [],
+    castleDestroyed: null,
+    debris: [],
     aimStart: null,
     aimEnd: null,
+    bullet: null,
     previewDot: null,
   },
 };
 
-function initRenderer(canvas, gameData, balance) {
+async function initRenderer(canvas, gameData, balance) {
   RENDERER.ctx = canvas.getContext('2d');
 
   // Build each terrain's offscreen + ImageData wrapping its existing pixel buffer
@@ -22,9 +25,8 @@ function initRenderer(canvas, gameData, balance) {
     t.imageData = new ImageData(t.pixels, balance.TERRAIN_RES, balance.TERRAIN_RES);
   }
 
-  _buildTankSprites();
-  _buildCastleSprites();
-  _buildAimSprites();
+  await _loadAllSprites();
+  _buildPreviewDot();
 }
 
 function _newCanvas(w, h) {
@@ -33,99 +35,48 @@ function _newCanvas(w, h) {
   return c;
 }
 
-function _buildTankSprites() {
-  const body = _newCanvas(144, 84);
-  const bx = body.getContext('2d');
-  bx.fillStyle = '#1A2E2E';
-  bx.fillRect(0, 56, 144, 24);
-  bx.beginPath();
-  for (let i = 0; i < 5; i++) bx.arc(20 + i * 26, 72, 10, 0, Math.PI * 2);
-  bx.fill();
-  bx.beginPath();
-  bx.moveTo(16, 56);
-  bx.lineTo(128, 56);
-  bx.lineTo(110, 32);
-  bx.lineTo(34, 32);
-  bx.closePath();
-  bx.fill();
-  RENDERER.sprites.tankBody = body;
-
-  const tur = _newCanvas(80, 32);
-  const tx = tur.getContext('2d');
-  tx.fillStyle = '#1A2E2E';
-  tx.beginPath();
-  tx.arc(8, 16, 14, 0, Math.PI * 2);
-  tx.fill();
-  tx.fillRect(8, 11, 60, 10);
-  RENDERER.sprites.tankTurret = tur;
+function _loadImage(src) {
+  const img = new Image();
+  img.src = src;
+  return img;
 }
 
-function _buildCastleSprites() {
-  RENDERER.sprites.castle = [];
-  for (let tier = 0; tier < 5; tier++) {
-    const w = 240, h = 280;
-    const c = _newCanvas(w, h);
-    const cx = c.getContext('2d');
-    cx.fillStyle = '#1A2E2E';
-    if (tier === 0) {
-      cx.fillRect(80, 200, 80, 60);
-      cx.fillRect(116, 100, 8, 100);
-    } else if (tier === 1) {
-      cx.fillRect(60, 160, 120, 100);
-      cx.fillRect(72, 130, 24, 30);
-      cx.fillRect(108, 130, 24, 30);
-      cx.fillRect(144, 130, 24, 30);
-      cx.fillStyle = '#FFFFFF';
-      cx.fillRect(108, 200, 24, 60);
-      cx.fillStyle = '#1A2E2E';
-      cx.fillRect(116, 90, 8, 50);
-    } else if (tier === 2) {
-      cx.fillRect(40, 140, 160, 120);
-      for (let i = 0; i < 6; i++) cx.fillRect(40 + i * 28, 110, 18, 30);
-      cx.fillStyle = '#FFFFFF';
-      cx.fillRect(102, 200, 36, 60);
-      cx.fillStyle = '#1A2E2E';
-      cx.fillRect(116, 70, 8, 50);
-    } else if (tier === 3) {
-      cx.fillRect(60, 160, 120, 100);
-      cx.fillRect(20, 100, 50, 160);
-      cx.fillRect(170, 100, 50, 160);
-      cx.beginPath(); cx.moveTo(20, 100); cx.lineTo(45, 70); cx.lineTo(70, 100); cx.closePath(); cx.fill();
-      cx.beginPath(); cx.moveTo(170, 100); cx.lineTo(195, 70); cx.lineTo(220, 100); cx.closePath(); cx.fill();
-      cx.fillStyle = '#FFFFFF';
-      cx.fillRect(102, 200, 36, 60);
-      cx.fillStyle = '#1A2E2E';
-      cx.fillRect(116, 50, 8, 50);
-    } else {
-      cx.fillRect(40, 140, 160, 120);
-      cx.fillRect(10, 90, 60, 170);
-      cx.fillRect(170, 90, 60, 170);
-      cx.fillRect(95, 60, 50, 200);
-      cx.beginPath(); cx.moveTo(10, 90); cx.lineTo(40, 50); cx.lineTo(70, 90); cx.closePath(); cx.fill();
-      cx.beginPath(); cx.moveTo(170, 90); cx.lineTo(200, 50); cx.lineTo(230, 90); cx.closePath(); cx.fill();
-      cx.beginPath(); cx.moveTo(95, 60); cx.lineTo(120, 20); cx.lineTo(145, 60); cx.closePath(); cx.fill();
-      cx.fillStyle = '#FFFFFF';
-      cx.fillRect(110, 200, 20, 60);
-      cx.fillStyle = '#1A2E2E';
-      cx.fillRect(118, 0, 4, 30);
-    }
-    RENDERER.sprites.castle.push(c);
+function _allLoaded(images) {
+  return Promise.all(images.map(img => img.complete && img.naturalWidth > 0
+    ? Promise.resolve()
+    : new Promise(res => { img.onload = res; img.onerror = res; })));
+}
+
+function _loadAllSprites() {
+  const sprites = RENDERER.sprites;
+  sprites.tankBody   = _loadImage('assets/tank-body.png');
+  sprites.tankTurret = _loadImage('assets/tank-turret.png');
+  sprites.castle = [];
+  for (let i = 1; i <= 19; i++) {
+    sprites.castle.push(_loadImage(`assets/castle-${i}.png`));
   }
+  sprites.castleDestroyed = _loadImage('assets/castle-destroyed.png');
+  sprites.debris = [];
+  for (let i = 1; i <= 4; i++) {
+    sprites.debris.push(_loadImage(`assets/debris-${i}.png`));
+  }
+  sprites.aimStart = _loadImage('assets/aim-circle.png');
+  sprites.aimEnd   = _loadImage('assets/aim-arrow.png');
+  sprites.bullet   = _loadImage('assets/bullet.png');
+
+  return _allLoaded([
+    sprites.tankBody,
+    sprites.tankTurret,
+    ...sprites.castle,
+    sprites.castleDestroyed,
+    ...sprites.debris,
+    sprites.aimStart,
+    sprites.aimEnd,
+    sprites.bullet,
+  ]);
 }
 
-function _buildAimSprites() {
-  const start = _newCanvas(48, 48);
-  const sx = start.getContext('2d');
-  sx.fillStyle = '#1A2E2E';
-  sx.beginPath(); sx.arc(24, 24, 12, 0, Math.PI * 2); sx.fill();
-  RENDERER.sprites.aimStart = start;
-
-  const end = _newCanvas(48, 48);
-  const ex = end.getContext('2d');
-  ex.fillStyle = '#1A2E2E';
-  ex.beginPath(); ex.moveTo(24, 4); ex.lineTo(40, 32); ex.lineTo(8, 32); ex.closePath(); ex.fill();
-  RENDERER.sprites.aimEnd = end;
-
+function _buildPreviewDot() {
   const dot = _newCanvas(16, 16);
   const dx = dot.getContext('2d');
   dx.fillStyle = '#1A2E2E';
@@ -161,11 +112,14 @@ function _colorForLevel(level, palette) {
 }
 
 function _castleTierForLevel(level) {
-  if (level <  9) return 0;
-  if (level < 24) return 1;
-  if (level < 49) return 2;
-  if (level < 99) return 3;
-  return 4;
+  // Matches Unity's BoardVisual.ShowCastle exactly: castles only change at milestones.
+  if (level === 9)  return 1;
+  if (level === 24) return 2;
+  if (level === 49) return 3;
+  if (level > 0 && (level + 1) % 100 === 0) {
+    return (Math.floor((level + 1) / 100) + 3) % 19;   // 19 castles total
+  }
+  return 0;
 }
 
 function _blitTerrainIfDirty(terrain) {
@@ -204,35 +158,33 @@ function render(gameData, balance) {
     if (tk.x < -200 || tk.x > W + 200) continue;
     ctx.save();
     ctx.translate(tk.x, tk.y);
-    ctx.drawImage(RENDERER.sprites.tankBody, -72, -42);
+    ctx.drawImage(RENDERER.sprites.tankBody, -72, -42, 144, 84);
     ctx.save();
     ctx.translate(0, -38);
     ctx.rotate(tk.turretAngleRad);
-    ctx.drawImage(RENDERER.sprites.tankTurret, -8, -16);
+    ctx.drawImage(RENDERER.sprites.tankTurret, -8, -16, 80, 32);
     ctx.restore();
     ctx.restore();
   }
 
   // 6) Castles
+  const CASTLE_W = 240, CASTLE_H = 280;
   for (let ti = 0; ti < 2; ti++) {
     const cs = gameData.castle[ti];
     if (!cs.alive) continue;
     if (cs.x < -200 || cs.x > W + 200) continue;
     const tier = _castleTierForLevel(gameData.currentLevel);
     const sp = RENDERER.sprites.castle[tier];
-    ctx.drawImage(sp, cs.x - sp.width / 2, cs.y - sp.height + 30);
+    ctx.drawImage(sp, cs.x - CASTLE_W / 2, cs.y - CASTLE_H + 30, CASTLE_W, CASTLE_H);
     if (cs.flagSprite) {
-      ctx.drawImage(cs.flagSprite, cs.x - cs.flagSprite.width / 2, cs.y - sp.height - 8);
+      ctx.drawImage(cs.flagSprite, cs.x - cs.flagSprite.width / 2, cs.y - CASTLE_H - 8);
     }
   }
 
   // 7) Bullets
-  ctx.fillStyle = '#1A2E2E';
   for (let i = 0; i < gameData.bulletAlive.length; i++) {
     if (!gameData.bulletAlive[i]) continue;
-    ctx.beginPath();
-    ctx.arc(gameData.bulletPosX[i], gameData.bulletPosY[i], 12, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.drawImage(RENDERER.sprites.bullet, gameData.bulletPosX[i] - 12, gameData.bulletPosY[i] - 12, 24, 24);
   }
 
   // 8) Debris
@@ -241,13 +193,13 @@ function render(gameData, balance) {
     ctx.save();
     ctx.translate(gameData.debrisPosX[i], gameData.debrisPosY[i]);
     ctx.rotate(gameData.debrisRot[i]);
-    ctx.fillRect(-10, -10, 20, 20);
+    ctx.drawImage(RENDERER.sprites.debris[i % 4], -12, -12, 24, 24);
     ctx.restore();
   }
 
   // 9) Aim line + preview dots
   if (gameData.aimVisible) {
-    ctx.drawImage(RENDERER.sprites.aimStart, gameData.pointerDownX - 24, gameData.pointerDownY - 24);
+    ctx.drawImage(RENDERER.sprites.aimStart, gameData.pointerDownX - 24, gameData.pointerDownY - 24, 48, 48);
     if (gameData.previewVisible) {
       for (let i = 0; i < balance.PREVIEW_DOTS; i++) {
         ctx.drawImage(RENDERER.sprites.previewDot, gameData.previewDotsX[i] - 8, gameData.previewDotsY[i] - 8);
@@ -258,7 +210,14 @@ function render(gameData, balance) {
       ctx.moveTo(gameData.pointerDownX, gameData.pointerDownY);
       ctx.lineTo(gameData.pointerX, gameData.pointerY);
       ctx.stroke();
-      ctx.drawImage(RENDERER.sprites.aimEnd, gameData.pointerX - 24, gameData.pointerY - 24);
+      const dx = gameData.pointerX - gameData.pointerDownX;
+      const dy = gameData.pointerY - gameData.pointerDownY;
+      const angle = Math.atan2(dy, dx);
+      ctx.save();
+      ctx.translate(gameData.pointerX, gameData.pointerY);
+      ctx.rotate(angle + Math.PI / 2);
+      ctx.drawImage(RENDERER.sprites.aimEnd, -24, -24, 48, 48);
+      ctx.restore();
     }
   }
 

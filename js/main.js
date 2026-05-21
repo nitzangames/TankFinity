@@ -22,7 +22,7 @@
   gameData.currentLevel = saved.currentLevel;
   gameData.currentShots = saved.currentShots;
 
-  initRenderer(canvas, gameData, balance);
+  await initRenderer(canvas, gameData, balance);
   initInput(canvas, gameData, balance);
   startLevel(gameData, balance);
   _updateHudInit(gameData);
