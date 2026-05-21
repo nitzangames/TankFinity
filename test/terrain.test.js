@@ -144,3 +144,33 @@ test('explode outside the buffer does nothing', () => {
     assert.strictEqual(snapshot[i], t.pixels[i], `pixel ${i} changed`);
   }
 });
+
+const { tickFire } = require('../js/terrain.js');
+
+test('tickFire fades and compacts fireIdx in place', () => {
+  const g = allocGameData(balance);
+  const t = g.terrains[0];
+  generateTerrain(t, 0, [60, 181, 158], g.randomTable, balance);
+  const col = 256, row = t.heights[col] + 60;
+  const xFrac = col / balance.TERRAIN_RES;
+  const yFrac = 1 - row / balance.TERRAIN_RES;
+  explode(t, xFrac, yFrac, balance.BULLET_RADIUS_PX, balance);
+  const initialCount = t.fireCount;
+  assert.ok(initialCount > 0);
+  for (let i = 0; i < 60; i++) tickFire(t, 0.01);
+  assert.strictEqual(t.fireCount, 0, 'all fire pixels expired');
+  const p = (col * balance.TERRAIN_RES + row) * 4;
+  assert.strictEqual(t.pixels[p + 3], 0, 'center should be transparent after fire expires');
+  assert.strictEqual(t.dirty, true);
+});
+
+test('tickFire keeps fireCount stable when no time passes', () => {
+  const g = allocGameData(balance);
+  const t = g.terrains[0];
+  generateTerrain(t, 0, [60, 181, 158], g.randomTable, balance);
+  const col = 256, row = t.heights[col] + 60;
+  explode(t, col / balance.TERRAIN_RES, 1 - row / balance.TERRAIN_RES, balance.BULLET_RADIUS_PX, balance);
+  const initial = t.fireCount;
+  tickFire(t, 0);
+  assert.strictEqual(t.fireCount, initial);
+});

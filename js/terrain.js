@@ -158,6 +158,32 @@ function explode(terrain, xFrac, yFrac, radius, balance) {
   terrain.heightsDirty = true;
 }
 
+function tickFire(terrain, dt) {
+  const fireIdx = terrain.fireIdx;
+  const fireTime = terrain.fireTime;
+  const pixels = terrain.pixels;
+  let count = 0;
+  let changed = false;
+  for (let i = 0; i < terrain.fireCount; i++) {
+    const idx = fireIdx[i];
+    let tLeft = fireTime[i] - dt;
+    const p = idx * 4;
+    if (tLeft > 0) {
+      pixels[p] = (tLeft >= 0.25) ? 255 : ((tLeft * 4 * 255) | 0);
+      pixels[p + 3] = (tLeft >= 0.125) ? 255 : ((tLeft * 8 * 255) | 0);
+      fireIdx[count] = idx;
+      fireTime[count] = tLeft;
+      count++;
+      changed = true;
+    } else {
+      pixels[p + 3] = 0;
+      changed = true;
+    }
+  }
+  terrain.fireCount = count;
+  if (changed) terrain.dirty = true;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { generateTerrain, recomputeHeights, getYForX, checkCollision, explode };
+  module.exports = { generateTerrain, recomputeHeights, getYForX, checkCollision, explode, tickFire };
 }
