@@ -1,1 +1,89 @@
-// see docs/superpowers/specs/2026-05-20-tankfinity-design.md
+// terrain.js — pure pixel-buffer operations.
+// Coordinate convention: col = x * RES (left→right), row = (1 - y) * RES (top→down).
+// Pixel layout: [col * RES + row] * 4 + {0:R, 1:G, 2:B, 3:A}.
+// `heights[col]` stores the row index of the topmost solid pixel (smaller = higher).
+
+function generateTerrain(terrain, levelSection, colorRGB, randomTable, balance) {
+  const RES = balance.TERRAIN_RES;
+  const NUM = balance.NUM_SECTIONS;
+  const SEC = RES / NUM;             // pixels per section (64)
+  const FIX_LOW = balance.TERRAIN_FIX_LOW;  // [2, 7]
+  const FIX_HI  = balance.TERRAIN_FIX_HI;   // [1, 6]
+  const pixels = terrain.pixels;
+  const heights = terrain.heights;
+
+  // Compute per-column terrain top row (0..RES) via 8 cubic Bezier sections.
+  // Match Unity's section loop: ties section 2 height to section 1 (tank shelf) and 7 to 6 (castle).
+  const startSec = levelSection * NUM;
+  let y1 = 0, y4 = 0;
+  for (let i = 0; i < NUM; i++) {
+    y1 = (i === FIX_LOW[0] || i === FIX_LOW[1])
+      ? y1
+      : randomTable[(startSec + i)     % randomTable.length];
+    y4 = (i === FIX_HI[0]  || i === FIX_HI[1])
+      ? y1
+      : randomTable[(startSec + i + 1) % randomTable.length];
+    const y2 = y1, y3 = y4;
+    const x1 = (i * SEC) | 0;
+    const x2 = ((i + 1) * SEC) | 0;
+    for (let x = x1; x < x2; x++) {
+      const t = (x - x1) / (x2 - x1);
+      const omt = 1 - t;
+      // cubic Bezier
+      const y = omt*omt*omt * y1
+              + 3 * omt*omt * t * y2
+              + 3 * omt * t*t * y3
+              + t*t*t * y4;
+      // Convert fractional height [0..1] to row index from top of buffer.
+      // Unity stored "height as fraction of width"; we store the row of the top.
+      const colTopRow = (RES - (y * RES)) | 0;   // y close to 1 → high terrain → low row index
+      heights[x] = colTopRow;
+    }
+  }
+
+  // Reset all alpha to 0 first (cheap loop over Uint8ClampedArray).
+  for (let i = 3; i < pixels.length; i += 4) pixels[i] = 0;
+
+  // Fill solid pixels: from heights[col] down to RES-1.
+  // Top 25% of solid (just below the rim) is brightened by LIGHT_FACTOR (the highlight band).
+  const LF = balance.LIGHT_FACTOR;
+  const hiR = Math.min(255, (colorRGB[0] * LF) | 0);
+  const hiG = Math.min(255, (colorRGB[1] * LF) | 0);
+  const hiB = Math.min(255, (colorRGB[2] * LF) | 0);
+  const loR = colorRGB[0], loG = colorRGB[1], loB = colorRGB[2];
+
+  for (let col = 0; col < RES; col++) {
+    const top = heights[col] | 0;
+    const colHeight = RES - top;        // total solid rows in this column
+    const highlightEnd = top + ((colHeight / 4) | 0);
+    const colOffset = col * RES;
+    for (let row = top; row < highlightEnd; row++) {
+      const p = (colOffset + row) * 4;
+      // Gradient: lerp toward base color across the highlight band (matches Unity's ratio walk).
+      const t = (row - top) / Math.max(1, (highlightEnd - top));
+      pixels[p    ] = (hiR * (1 - t) + loR * t) | 0;
+      pixels[p + 1] = (hiG * (1 - t) + loG * t) | 0;
+      pixels[p + 2] = (hiB * (1 - t) + loB * t) | 0;
+      pixels[p + 3] = 255;
+    }
+    for (let row = highlightEnd; row < RES; row++) {
+      const p = (colOffset + row) * 4;
+      pixels[p    ] = loR;
+      pixels[p + 1] = loG;
+      pixels[p + 2] = loB;
+      pixels[p + 3] = 255;
+    }
+  }
+
+  terrain.colorRGB[0] = colorRGB[0];
+  terrain.colorRGB[1] = colorRGB[1];
+  terrain.colorRGB[2] = colorRGB[2];
+  terrain.levelSection = levelSection;
+  terrain.fireCount = 0;
+  terrain.dirty = true;
+  terrain.heightsDirty = false;
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { generateTerrain };
+}
