@@ -3,6 +3,7 @@ const assert = require('node:assert');
 const { balance } = require('../js/constants.js');
 const { allocGameData } = require('../js/game-data.js');
 const { spawnBullet, stepBullets, castleHitTest, previewTrajectory } = require('../js/physics.js');
+const { spawnDebris, stepDebris, liveDebrisCount } = require('../js/physics.js');
 
 test('spawnBullet returns slot index and marks alive', () => {
   const g = allocGameData(balance);
@@ -58,4 +59,32 @@ test('previewTrajectory writes PREVIEW_DOTS samples deterministically', () => {
     assert.ok(g.previewDotsX[i] > g.previewDotsX[i-1],
       `dot ${i} x=${g.previewDotsX[i]} not > prev ${g.previewDotsX[i-1]}`);
   }
+});
+
+test('spawnDebris fills the pool', () => {
+  const g = allocGameData(balance);
+  spawnDebris(g, balance, 500, 200);
+  assert.strictEqual(liveDebrisCount(g), balance.NUM_DEBRIS);
+  for (let i = 0; i < balance.NUM_DEBRIS; i++) {
+    assert.strictEqual(g.debrisAlive[i], 1);
+  }
+});
+
+test('stepDebris applies gravity (canvas-y down: vy increases)', () => {
+  const g = allocGameData(balance);
+  spawnDebris(g, balance, 500, 200);
+  const vyBefore = g.debrisVelY[0];
+  const dummyTerrain = { fireCount: 1, heights: new Float32Array(balance.TERRAIN_RES), pixels: new Uint8ClampedArray(0), heightsDirty: false };
+  stepDebris(g, balance, 0.1, dummyTerrain);
+  assert.ok(g.debrisVelY[0] > vyBefore, `vy should increase under gravity (was ${vyBefore}, is ${g.debrisVelY[0]})`);
+});
+
+test('stepDebris caps downward velocity at DEBRIS_VEL_TERMINAL', () => {
+  const g = allocGameData(balance);
+  spawnDebris(g, balance, 500, 200);
+  g.debrisVelY[0] = 999;
+  const dummyTerrain = { fireCount: 0, heights: new Float32Array(balance.TERRAIN_RES), pixels: new Uint8ClampedArray(0), heightsDirty: false };
+  stepDebris(g, balance, 0.01, dummyTerrain);
+  assert.ok(g.debrisVelY[0] <= balance.DEBRIS_VEL_TERMINAL,
+    `velY = ${g.debrisVelY[0]} exceeds terminal ${balance.DEBRIS_VEL_TERMINAL}`);
 });

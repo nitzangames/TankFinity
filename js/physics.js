@@ -57,6 +57,52 @@ function previewTrajectory(g, balance, x, y, vx, vy) {
   }
 }
 
+function spawnDebris(g, balance, x, y) {
+  for (let i = 0; i < balance.NUM_DEBRIS; i++) {
+    g.debrisAlive[i] = 1;
+    g.debrisPosX[i] = x;
+    g.debrisPosY[i] = y;
+    g.debrisVelX[i] = (Math.random() - 0.5) * 4;
+    g.debrisVelY[i] = -(Math.random() * 2 + 2);
+    g.debrisRot[i] = 0;
+    const angSpd = (Math.random() * 0.05 + 0.05);
+    g.debrisAngVel[i] = (Math.random() < 0.5 ? -1 : 1) * angSpd;
+    g.debrisCheckColl[i] = 0;
+    g.debrisTimer[i] = 0;
+  }
+}
+
+function stepDebris(g, balance, dt, activeTerrain) {
+  for (let i = 0; i < balance.NUM_DEBRIS; i++) {
+    if (!g.debrisAlive[i]) continue;
+    if (g.debrisTimer[i] > 0) {
+      g.debrisTimer[i] -= dt;
+      if (g.debrisTimer[i] <= 0) { g.debrisAlive[i] = 0; continue; }
+      continue;
+    }
+    if (activeTerrain.fireCount === 0) g.debrisCheckColl[i] = 1;
+    g.debrisPosX[i] += g.debrisVelX[i] * dt;
+    g.debrisPosY[i] += g.debrisVelY[i] * dt;
+    const gravity = g.debrisCheckColl[i] ? balance.DEBRIS_GRAVITY_FULL : balance.DEBRIS_GRAVITY_GENTLE;
+    g.debrisVelY[i] += gravity * dt;
+    if (g.debrisVelY[i] > balance.DEBRIS_VEL_TERMINAL) g.debrisVelY[i] = balance.DEBRIS_VEL_TERMINAL;
+    g.debrisRot[i] += g.debrisAngVel[i];
+    if (g.debrisPosX[i] < -balance.CANVAS_W || g.debrisPosX[i] > balance.CANVAS_W * 2 || g.debrisPosY[i] > balance.CANVAS_H + 200) {
+      g.debrisAlive[i] = 0;
+    }
+  }
+}
+
+function liveDebrisCount(g) {
+  let n = 0;
+  for (let i = 0; i < g.debrisAlive.length; i++) if (g.debrisAlive[i]) n++;
+  return n;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { spawnBullet, despawnBullet, stepBullets, liveBulletCount, castleHitTest, previewTrajectory };
+  module.exports = {
+    spawnBullet, despawnBullet, stepBullets, liveBulletCount,
+    castleHitTest, previewTrajectory,
+    spawnDebris, stepDebris, liveDebrisCount,
+  };
 }
