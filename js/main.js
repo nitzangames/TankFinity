@@ -10,8 +10,11 @@
   }
 
   // Wait for PlaySDK if present (it's loaded by a script tag before this file).
-  if (window.PlaySDK && window.PlaySDK.ready) {
-    try { await window.PlaySDK.ready(); } catch (e) { /* ignore */ }
+  // SDK exposes `onReady(cb)`; wrap in a Promise so we can await it.
+  if (window.PlaySDK && typeof window.PlaySDK.onReady === 'function') {
+    try {
+      await new Promise((resolve) => window.PlaySDK.onReady(resolve));
+    } catch (e) { /* ignore */ }
   }
 
   // Load saved progress
