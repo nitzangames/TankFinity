@@ -1,4 +1,4 @@
-const VERSION = 'v0.1.0';
+const VERSION = 'v0.1.1';
 
 const PALETTE_RGB = [
   [60,  181, 158],   // teal       (#3CB59E)
