@@ -179,11 +179,11 @@ function render(gameData, balance) {
     if (tk.x < -200 || tk.x > W + 200) continue;
     ctx.save();
     ctx.translate(tk.x, tk.y);
-    // Body centered on tank position.
-    ctx.drawImage(tankBodySprite, -bodyW / 2, -bodyH / 2, bodyW, bodyH);
+    // Body bottom rests at tk.y (the terrain top surface).
+    ctx.drawImage(tankBodySprite, -bodyW / 2, -bodyH, bodyW, bodyH);
     // Turret mounts slightly inside the top of the hull (overlap scaled with sprite size).
     ctx.save();
-    ctx.translate(0, -bodyH / 2 + 4);
+    ctx.translate(0, -bodyH + 4);
     ctx.rotate(tk.turretAngleRad);
     // Draw so that the turret's left-center pivot sits at the rotation origin.
     ctx.drawImage(tankTurretSprite, -turretPivotX, -turretPivotY, turretW, turretH);
@@ -192,8 +192,8 @@ function render(gameData, balance) {
   }
 
   // 6) Castles
-  // Castle PNGs are 256x256 squares. Display at 100x100 (halved from 200) with
-  // the bottom aligned to cs.y, then shifted up by 30 px (matches prior offset style).
+  // Castle PNGs are 256x256 squares. Display at 100x100 with the bottom
+  // aligned to cs.y (the terrain top surface).
   const CASTLE_W = 100;
   const CASTLE_H = 100;
   for (let ti = 0; ti < 2; ti++) {
@@ -203,7 +203,7 @@ function render(gameData, balance) {
     const tier = _castleTierForLevel(gameData.currentLevel);
     const sp = RENDERER.sprites.castle[tier];
     const castleLeft = cs.x - CASTLE_W / 2;
-    const castleTop  = cs.y - CASTLE_H + 30;
+    const castleTop  = cs.y - CASTLE_H;
     ctx.drawImage(sp, castleLeft, castleTop, CASTLE_W, CASTLE_H);
 
     // Level number drawn directly onto the castle PNG's baked-in flag.

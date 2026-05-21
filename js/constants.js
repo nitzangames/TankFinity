@@ -1,4 +1,4 @@
-const VERSION = 'v0.1.11';
+const VERSION = 'v0.1.12';
 
 const PALETTE_RGB = [
   [26,  159, 141],   // teal       (#1A9F8D) — sampled from Unity reference
