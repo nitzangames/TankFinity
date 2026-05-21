@@ -145,3 +145,145 @@ function buildCastleFlagSprite(level) {
   fx.fillText(String(level + 1), 36, 18);
   return flag;
 }
+
+// --- Per-frame draw ---
+
+function _colorForLevel(level, palette) {
+  const idx = (level / balance.COLOR_MULTIPLIER) | 0;
+  const c1 = palette[idx % palette.length];
+  const c2 = palette[(idx + 1) % palette.length];
+  const pct = (level % balance.COLOR_MULTIPLIER) / balance.COLOR_MULTIPLIER;
+  return [
+    (c1[0] * (1 - pct) + c2[0] * pct) | 0,
+    (c1[1] * (1 - pct) + c2[1] * pct) | 0,
+    (c1[2] * (1 - pct) + c2[2] * pct) | 0,
+  ];
+}
+
+function _castleTierForLevel(level) {
+  if (level <  9) return 0;
+  if (level < 24) return 1;
+  if (level < 49) return 2;
+  if (level < 99) return 3;
+  return 4;
+}
+
+function _blitTerrainIfDirty(terrain) {
+  if (!terrain.dirty) return;
+  terrain.offscreenCtx.putImageData(terrain.imageData, 0, 0);
+  terrain.dirty = false;
+}
+
+function render(gameData, balance) {
+  const ctx = RENDERER.ctx;
+  const W = balance.CANVAS_W, H = balance.CANVAS_H;
+  const color = _colorForLevel(gameData.currentLevel, PALETTE_RGB);
+
+  // 1) Sky
+  const skyR = Math.min(255, (color[0] * 1.3) | 0);
+  const skyG = Math.min(255, (color[1] * 1.3) | 0);
+  const skyB = Math.min(255, (color[2] * 1.3) | 0);
+  ctx.fillStyle = `rgb(${skyR},${skyG},${skyB})`;
+  ctx.fillRect(0, 0, W, H);
+
+  // 2 & 3) Terrains
+  for (let ti = 0; ti < 2; ti++) {
+    const t = gameData.terrains[ti];
+    _blitTerrainIfDirty(t);
+    ctx.drawImage(t.offscreen, t.worldX - W / 2, 0, W, H);
+  }
+
+  // 4) Ground band
+  const grR = (color[0] * 0.75) | 0, grG = (color[1] * 0.75) | 0, grB = (color[2] * 0.75) | 0;
+  ctx.fillStyle = `rgb(${grR},${grG},${grB})`;
+  ctx.fillRect(0, H - 200, W, 200);
+
+  // 5) Tanks
+  for (let ti = 0; ti < 2; ti++) {
+    const tk = gameData.tank[ti];
+    if (tk.x < -200 || tk.x > W + 200) continue;
+    ctx.save();
+    ctx.translate(tk.x, tk.y);
+    ctx.drawImage(RENDERER.sprites.tankBody, -72, -42);
+    ctx.save();
+    ctx.translate(0, -38);
+    ctx.rotate(tk.turretAngleRad);
+    ctx.drawImage(RENDERER.sprites.tankTurret, -8, -16);
+    ctx.restore();
+    ctx.restore();
+  }
+
+  // 6) Castles
+  for (let ti = 0; ti < 2; ti++) {
+    const cs = gameData.castle[ti];
+    if (!cs.alive) continue;
+    if (cs.x < -200 || cs.x > W + 200) continue;
+    const tier = _castleTierForLevel(gameData.currentLevel);
+    const sp = RENDERER.sprites.castle[tier];
+    ctx.drawImage(sp, cs.x - sp.width / 2, cs.y - sp.height + 30);
+    if (cs.flagSprite) {
+      ctx.drawImage(cs.flagSprite, cs.x - cs.flagSprite.width / 2, cs.y - sp.height - 8);
+    }
+  }
+
+  // 7) Bullets
+  ctx.fillStyle = '#1A2E2E';
+  for (let i = 0; i < gameData.bulletAlive.length; i++) {
+    if (!gameData.bulletAlive[i]) continue;
+    ctx.beginPath();
+    ctx.arc(gameData.bulletPosX[i], gameData.bulletPosY[i], 12, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 8) Debris
+  for (let i = 0; i < gameData.debrisAlive.length; i++) {
+    if (!gameData.debrisAlive[i]) continue;
+    ctx.save();
+    ctx.translate(gameData.debrisPosX[i], gameData.debrisPosY[i]);
+    ctx.rotate(gameData.debrisRot[i]);
+    ctx.fillRect(-10, -10, 20, 20);
+    ctx.restore();
+  }
+
+  // 9) Aim line + preview dots
+  if (gameData.aimVisible) {
+    ctx.drawImage(RENDERER.sprites.aimStart, gameData.pointerDownX - 24, gameData.pointerDownY - 24);
+    if (gameData.previewVisible) {
+      for (let i = 0; i < balance.PREVIEW_DOTS; i++) {
+        ctx.drawImage(RENDERER.sprites.previewDot, gameData.previewDotsX[i] - 8, gameData.previewDotsY[i] - 8);
+      }
+      ctx.strokeStyle = 'rgba(26, 46, 46, 0.6)';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(gameData.pointerDownX, gameData.pointerDownY);
+      ctx.lineTo(gameData.pointerX, gameData.pointerY);
+      ctx.stroke();
+      ctx.drawImage(RENDERER.sprites.aimEnd, gameData.pointerX - 24, gameData.pointerY - 24);
+    }
+  }
+
+  // 10) HUD text
+  ctx.fillStyle = '#1A2E2E';
+  ctx.textBaseline = 'top';
+  ctx.font = 'bold 48px sans-serif';
+  ctx.textAlign = 'left';
+  const shotsLines = gameData.shotsHudText.split('\n');
+  ctx.fillText(shotsLines[0], 28, 28);
+  ctx.fillText(shotsLines[1] || '', 28, 80);
+
+  ctx.textAlign = 'right';
+  const avgLines = gameData.avgHudText.split('\n');
+  ctx.fillText(avgLines[0], W - 28, 28);
+  ctx.fillText(avgLines[1] || '', W - 28, 80);
+
+  ctx.font = '21px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(26, 46, 46, 0.5)';
+  ctx.fillText(VERSION, W / 2, H - 32);
+
+  if (gameData.diagOn) {
+    ctx.font = '24px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(`work=${gameData.workMs.toFixed(1)}ms gap=${gameData.gapMs.toFixed(1)}ms`, 28, H - 64);
+  }
+}
