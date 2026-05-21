@@ -1,4 +1,4 @@
-const VERSION = 'v0.1.1';
+const VERSION = 'v0.1.2';
 
 const PALETTE_RGB = [
   [60,  181, 158],   // teal       (#3CB59E)
@@ -30,7 +30,13 @@ const balance = {
   BULLET_RADIUS_PX: 32,
   CASTLE_HIT_RADIUS_PX: 54,
   FLOOR_Y: 1920,
-  GRAVITY: 1.0,
+  // Tuned during impl: with drag clampedMag (px) used directly as velocity
+  // (AIM_POWER_SCALE = 1.0), the spec's GRAVITY = 1.0 produced effectively-
+  // zero arc and bullets flew straight off the playfield. A ~400 px drag at
+  // ~45° (vx = vy = 400, mag = 566) gives a range of 2*vx*vy/g = 320000/g px
+  // — to land near the castle ~675 px away, g ≈ 474. 500 gives a satisfying
+  // parabola with room for over/under-shoot.
+  GRAVITY: 500,
   MAX_BULLETS: 16,
   PREVIEW_DOTS: 8,
   PREVIEW_STEP_FRAMES: 10,
@@ -39,10 +45,15 @@ const balance = {
   MIN_DRAG_PX: 20,
 
   // Debris
+  // Spec values (1.0 / 2.5 / 2.5) came from Unity per-frame math (FixedUpdate
+  // 50 Hz), but stepDebris in this port uses per-second integration. Without
+  // tuning, debris pieces fell at 2.5 px/s — taking 4+ minutes to leave the
+  // canvas and blocking DROP_SAND from ever exiting after a castle kill.
+  // Scaled to canvas px/s for an arcade-feeling pop+settle in ~1-2 seconds.
   NUM_DEBRIS: 12,
-  DEBRIS_GRAVITY_GENTLE: 1.0,
-  DEBRIS_GRAVITY_FULL: 2.5,
-  DEBRIS_VEL_TERMINAL: 2.5,
+  DEBRIS_GRAVITY_GENTLE: 600,
+  DEBRIS_GRAVITY_FULL: 1500,
+  DEBRIS_VEL_TERMINAL: 1500,
 
   // Castle tier thresholds (Unity index; displayed level = index + 1)
   CASTLE_TIER_LEVELS: [0, 9, 24, 49],

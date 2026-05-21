@@ -26,15 +26,20 @@ test('spawnBullet returns -1 when pool exhausted', () => {
 
 test('stepBullets integrates parabolic trajectory; analytic apex height within 2%', () => {
   const g = allocGameData(balance);
-  const i = spawnBullet(g, 100, 500, 1.0, -2.0);
-  const localBalance = Object.assign({}, balance);
+  // Pin gravity locally so this test stays robust against constant tuning.
+  const localBalance = Object.assign({}, balance, { GRAVITY: 1.0 });
+  const vy0 = -2.0;
+  const i = spawnBullet(g, 100, 500, 1.0, vy0);
   let maxY = 500;
   const dt = 1 / 240;
-  for (let step = 0; step < 2 * 240; step++) {
+  // Run for 2 * |vy0| / GRAVITY seconds so we capture the apex.
+  const apexT = Math.abs(vy0) / localBalance.GRAVITY;
+  const totalSteps = Math.ceil(2 * apexT * 240);
+  for (let step = 0; step < totalSteps; step++) {
     stepBullets(g, localBalance, dt);
     if (g.bulletPosY[i] < maxY) maxY = g.bulletPosY[i];
   }
-  const apexY = 500 - 2.0;
+  const apexY = 500 - (vy0 * vy0) / (2 * localBalance.GRAVITY);
   assert.ok(Math.abs(maxY - apexY) < 0.05,
     `apex y = ${maxY}, expected near ${apexY}`);
 });

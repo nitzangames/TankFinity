@@ -58,12 +58,15 @@ function previewTrajectory(g, balance, x, y, vx, vy) {
 }
 
 function spawnDebris(g, balance, x, y) {
+  // Spec velocities (±2 px, [-4,-2] up) match Unity's per-frame math. In this
+  // port we integrate in canvas px/s, so scale by ~80 to get a satisfying
+  // pop. Range vx ∈ [-160, 160] px/s, vy ∈ [-480, -240] px/s upward.
   for (let i = 0; i < balance.NUM_DEBRIS; i++) {
     g.debrisAlive[i] = 1;
     g.debrisPosX[i] = x;
     g.debrisPosY[i] = y;
-    g.debrisVelX[i] = (Math.random() - 0.5) * 4;
-    g.debrisVelY[i] = -(Math.random() * 2 + 2);
+    g.debrisVelX[i] = (Math.random() - 0.5) * 320;
+    g.debrisVelY[i] = -(Math.random() * 160 + 160);
     g.debrisRot[i] = 0;
     const angSpd = (Math.random() * 0.05 + 0.05);
     g.debrisAngVel[i] = (Math.random() < 0.5 ? -1 : 1) * angSpd;

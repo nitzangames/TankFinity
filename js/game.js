@@ -147,15 +147,19 @@ function _tickScroll(gameData, balance, dt) {
   if (active.worldX < -balance.CANVAS_W / 2) {
     const oldActive = gameData.activeTerrainIdx;
     const newActive = (oldActive + 1) % 2;
+    // The terrain becoming active represents the level the player is now on
+    // (currentLevel — already incremented in _destroyCastle). The terrain we
+    // recycle (oldActive) becomes the next upcoming level, currentLevel + 1.
     const oldT = gameData.terrains[oldActive];
-    const color = _colorForLevel(gameData.currentLevel + 2, PALETTE_RGB);
-    generateTerrain(oldT, gameData.currentLevel + 2, color, gameData.randomTable, balance);
+    const nextLevel = gameData.currentLevel + 1;
+    const color = _colorForLevel(nextLevel, PALETTE_RGB);
+    generateTerrain(oldT, nextLevel, color, gameData.randomTable, balance);
     oldT.worldX = gameData.terrains[newActive].worldX + balance.CANVAS_W;
     _placeEntities(gameData, balance, oldActive);
     gameData.castle[oldActive].alive = true;
-    gameData.castle[oldActive].flagSprite = buildCastleFlagSprite(gameData.currentLevel + 2);
+    gameData.castle[oldActive].flagSprite = buildCastleFlagSprite(nextLevel);
     _placeEntities(gameData, balance, newActive);
-    gameData.castle[newActive].flagSprite = buildCastleFlagSprite(gameData.currentLevel + 1);
+    gameData.castle[newActive].flagSprite = buildCastleFlagSprite(gameData.currentLevel);
     gameData.activeTerrainIdx = newActive;
     gameData.state = 'READY_FOR_INPUT';
   }
@@ -168,6 +172,14 @@ function _destroyCastle(gameData, balance) {
   gameData.currentLevel++;
   gameData.currentShots += gameData.shotsThisLevel;
   gameData.shotsThisLevel = 0;
+  // Refresh HUD strings now — otherwise "Shots: N +M" stays visible through the
+  // SCROLL animation even though shotsThisLevel was reset and currentShots
+  // already absorbed M.
+  const extra = gameData.shotsThisLevel > 0 ? ` +${gameData.shotsThisLevel}` : '';
+  gameData.shotsHudText = `Shots:\n${gameData.currentShots}${extra}`;
+  gameData.avgHudText = gameData.currentLevel > 0
+    ? `Avg:\n${(gameData.currentShots / gameData.currentLevel).toFixed(2)}`
+    : 'Avg:\n';
   saveProgress(gameData);
   spawnDebris(gameData, balance, cs.x, cs.y - 40);
   sfxCastle();
