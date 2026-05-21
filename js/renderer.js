@@ -84,17 +84,25 @@ function _buildPreviewDot() {
   RENDERER.sprites.previewDot = dot;
 }
 
-function buildCastleFlagSprite(level) {
-  const flag = _newCanvas(72, 40);
-  const fx = flag.getContext('2d');
-  fx.fillStyle = '#1A2E2E';
-  fx.fillRect(0, 0, 72, 36);
-  fx.fillStyle = '#FFFFFF';
-  fx.textAlign = 'center';
-  fx.textBaseline = 'middle';
-  fx.font = 'bold 28px sans-serif';
-  fx.fillText(String(level + 1), 36, 18);
-  return flag;
+// Flag center (cx, cy) as a fraction of the castle sprite (0..1, 0..1 from top-left)
+// Eyeballed from each castle-N.png. Most flags sit in the upper-right of the sprite.
+const _CASTLE_FLAG_POS = [
+  // index 0 = castle-1.png (flag-on-block, lvls 1-9)
+  // Tall thin pole with banner at upper right.
+  { cx: 0.75, cy: 0.15 },
+  // index 1 = castle-2.png (lvls 10-24) — small keep, banner upper right
+  { cx: 0.72, cy: 0.18 },
+  // index 2 = castle-3.png (lvls 25-49) — medium keep, banner upper right
+  { cx: 0.72, cy: 0.18 },
+  // index 3 = castle-4.png (lvls 50-99) — taller castle, banner upper right
+  { cx: 0.75, cy: 0.18 },
+  // indices 4-18 = castle-5.png through castle-19.png (lvls 100+, every 100)
+  // Don't have time to eyeball all 19; use a sensible default and refine later.
+];
+// Default fallback
+const _DEFAULT_FLAG_POS = { cx: 0.5, cy: 0.15 };
+function _flagPosForTier(tier) {
+  return _CASTLE_FLAG_POS[tier] || _DEFAULT_FLAG_POS;
 }
 
 // --- Per-frame draw ---
@@ -155,12 +163,12 @@ function render(gameData, balance) {
   // 5) Tanks
   // Aspect-preserving sprite math derived from source PNG dimensions
   // (tank-body: 256x115, tank-turret: 192x26). Targets a body display width
-  // of 144 px and turret display width of 96 px.
+  // of 72 px and turret display width of 48 px (halved from previous 144/96).
   const tankBodySprite = RENDERER.sprites.tankBody;
   const tankTurretSprite = RENDERER.sprites.tankTurret;
-  const bodyW = 144;
+  const bodyW = 72;
   const bodyH = bodyW * (tankBodySprite.naturalHeight / tankBodySprite.naturalWidth);
-  const turretW = 96;
+  const turretW = 48;
   const turretH = turretW * (tankTurretSprite.naturalHeight / tankTurretSprite.naturalWidth);
   // Pivot of the turret (in source pixels): roughly (8, 13) for a 192x26 sprite
   // — base at the LEFT, vertical center. Scaled to display dims:
@@ -173,9 +181,9 @@ function render(gameData, balance) {
     ctx.translate(tk.x, tk.y);
     // Body centered on tank position.
     ctx.drawImage(tankBodySprite, -bodyW / 2, -bodyH / 2, bodyW, bodyH);
-    // Turret mounts slightly inside the top of the hull (overlap by 8 px).
+    // Turret mounts slightly inside the top of the hull (overlap scaled with sprite size).
     ctx.save();
-    ctx.translate(0, -bodyH / 2 + 8);
+    ctx.translate(0, -bodyH / 2 + 4);
     ctx.rotate(tk.turretAngleRad);
     // Draw so that the turret's left-center pivot sits at the rotation origin.
     ctx.drawImage(tankTurretSprite, -turretPivotX, -turretPivotY, turretW, turretH);
@@ -184,20 +192,35 @@ function render(gameData, balance) {
   }
 
   // 6) Castles
-  // Castle PNGs are 256x256 squares. Display at 200x200 with the bottom
-  // aligned to cs.y, then shifted up by 30 px (matches prior offset style).
-  const CASTLE_W = 200;
-  const CASTLE_H = 200;
+  // Castle PNGs are 256x256 squares. Display at 100x100 (halved from 200) with
+  // the bottom aligned to cs.y, then shifted up by 30 px (matches prior offset style).
+  const CASTLE_W = 100;
+  const CASTLE_H = 100;
   for (let ti = 0; ti < 2; ti++) {
     const cs = gameData.castle[ti];
     if (!cs.alive) continue;
     if (cs.x < -200 || cs.x > W + 200) continue;
     const tier = _castleTierForLevel(gameData.currentLevel);
     const sp = RENDERER.sprites.castle[tier];
-    ctx.drawImage(sp, cs.x - CASTLE_W / 2, cs.y - CASTLE_H + 30, CASTLE_W, CASTLE_H);
-    if (cs.flagSprite) {
-      ctx.drawImage(cs.flagSprite, cs.x - cs.flagSprite.width / 2, cs.y - CASTLE_H - 8);
-    }
+    const castleLeft = cs.x - CASTLE_W / 2;
+    const castleTop  = cs.y - CASTLE_H + 30;
+    ctx.drawImage(sp, castleLeft, castleTop, CASTLE_W, CASTLE_H);
+
+    // Level number drawn directly onto the castle PNG's baked-in flag.
+    // Each castle tier has its flag in a slightly different spot; see _CASTLE_FLAG_POS.
+    // The level shown is the level this castle represents: ti === activeTerrainIdx
+    // is currentLevel, the other is currentLevel + 1.
+    const flagLevel = ti === gameData.activeTerrainIdx
+      ? gameData.currentLevel
+      : gameData.currentLevel + 1;
+    const flagPos = _flagPosForTier(tier);
+    const flagX = castleLeft + CASTLE_W * flagPos.cx;
+    const flagY = castleTop  + CASTLE_H * flagPos.cy;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '20px BlackOpsTwo';
+    ctx.fillText(String(flagLevel + 1), flagX, flagY);
   }
 
   // 7) Bullets (bullet.png is 64x64 square; display 28x28)
@@ -249,7 +272,7 @@ function render(gameData, balance) {
   // 10) HUD text
   ctx.fillStyle = '#1A2E2E';
   ctx.textBaseline = 'top';
-  ctx.font = 'bold 48px sans-serif';
+  ctx.font = '48px BlackOpsTwo';
   ctx.textAlign = 'left';
   const shotsLines = gameData.shotsHudText.split('\n');
   ctx.fillText(shotsLines[0], 28, 28);
@@ -260,7 +283,7 @@ function render(gameData, balance) {
   ctx.fillText(avgLines[0], W - 28, 28);
   ctx.fillText(avgLines[1] || '', W - 28, 80);
 
-  ctx.font = '21px sans-serif';
+  ctx.font = '21px BlackOpsTwo';
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(26, 46, 46, 0.5)';
   ctx.fillText(VERSION, W / 2, H - 32);

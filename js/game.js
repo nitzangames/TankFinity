@@ -20,8 +20,6 @@ function startLevel(gameData, balance) {
 
   gameData.castle[ai].alive = true;
   gameData.castle[oi].alive = true;
-  gameData.castle[ai].flagSprite = buildCastleFlagSprite(gameData.currentLevel);
-  gameData.castle[oi].flagSprite = buildCastleFlagSprite(gameData.currentLevel + 1);
 
   gameData.state = 'READY_FOR_INPUT';
 }
@@ -157,9 +155,7 @@ function _tickScroll(gameData, balance, dt) {
     oldT.worldX = gameData.terrains[newActive].worldX + balance.CANVAS_W;
     _placeEntities(gameData, balance, oldActive);
     gameData.castle[oldActive].alive = true;
-    gameData.castle[oldActive].flagSprite = buildCastleFlagSprite(nextLevel);
     _placeEntities(gameData, balance, newActive);
-    gameData.castle[newActive].flagSprite = buildCastleFlagSprite(gameData.currentLevel);
     gameData.activeTerrainIdx = newActive;
     gameData.state = 'READY_FOR_INPUT';
   }

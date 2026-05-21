@@ -49,8 +49,8 @@ function allocGameData(balance) {
       { x: 0, y: 0, turretAngleRad: 0 },
     ],
     castle: [
-      { x: 0, y: 0, tier: 0, alive: true, flagSprite: null },
-      { x: 0, y: 0, tier: 0, alive: true, flagSprite: null },
+      { x: 0, y: 0, tier: 0, alive: true },
+      { x: 0, y: 0, tier: 0, alive: true },
     ],
 
     bulletPosX: new Float32Array(balance.MAX_BULLETS),

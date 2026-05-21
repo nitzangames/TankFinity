@@ -17,6 +17,11 @@
     } catch (e) { /* ignore */ }
   }
 
+  // Wait for our custom font so canvas text uses BlackOpsTwo from the first paint.
+  if (document.fonts && document.fonts.load) {
+    try { await document.fonts.load('48px BlackOpsTwo'); } catch (e) { /* ignore */ }
+  }
+
   // Load saved progress
   const saved = await loadProgress();
   gameData.currentLevel = saved.currentLevel;
