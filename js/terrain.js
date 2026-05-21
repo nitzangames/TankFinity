@@ -105,6 +105,15 @@ function getYForX(terrain, xFrac, balance) {
   return terrain.heights[col];
 }
 
+function checkCollision(terrain, xFrac, yFrac, balance) {
+  if (xFrac < 0 || xFrac >= 1 || yFrac < 0 || yFrac >= 1) return false;
+  const RES = balance.TERRAIN_RES;
+  const col = (xFrac * RES) | 0;
+  const row = ((1 - yFrac) * RES) | 0;
+  const p = (col * RES + row) * 4 + 3;
+  return terrain.pixels[p] === 255;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { generateTerrain, recomputeHeights, getYForX };
+  module.exports = { generateTerrain, recomputeHeights, getYForX, checkCollision };
 }

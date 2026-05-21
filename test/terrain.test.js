@@ -3,6 +3,7 @@ const assert = require('node:assert');
 const { balance } = require('../js/constants.js');
 const { allocGameData } = require('../js/game-data.js');
 const { generateTerrain, getYForX, recomputeHeights } = require('../js/terrain.js');
+const { checkCollision } = require('../js/terrain.js');
 
 test('generateTerrain fills pixels deterministically for a given seed', () => {
   const g = allocGameData(balance);
@@ -82,4 +83,30 @@ test('recomputeHeights rebuilds heights[] from pixels and clears heightsDirty', 
   for (let col = 0; col < balance.TERRAIN_RES; col++) {
     assert.ok(t.heights[col] >= 0 && t.heights[col] < balance.TERRAIN_RES);
   }
+});
+
+test('checkCollision returns true above terrain, false below', () => {
+  const g = allocGameData(balance);
+  const t = g.terrains[0];
+  generateTerrain(t, 0, [60, 181, 158], g.randomTable, balance);
+  for (const xFrac of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+    const col = (xFrac * balance.TERRAIN_RES) | 0;
+    const top = t.heights[col];
+    const yFracAir   = 1 - (top - 5) / balance.TERRAIN_RES;
+    const yFracSolid = 1 - (top + 5) / balance.TERRAIN_RES;
+    assert.strictEqual(checkCollision(t, xFrac, yFracAir, balance), false,
+      `air check at xFrac=${xFrac} should be false`);
+    assert.strictEqual(checkCollision(t, xFrac, yFracSolid, balance), true,
+      `solid check at xFrac=${xFrac} should be true`);
+  }
+});
+
+test('checkCollision returns false for out-of-bounds coords', () => {
+  const g = allocGameData(balance);
+  const t = g.terrains[0];
+  generateTerrain(t, 0, [60, 181, 158], g.randomTable, balance);
+  assert.strictEqual(checkCollision(t, -0.1, 0.5, balance), false);
+  assert.strictEqual(checkCollision(t,  1.1, 0.5, balance), false);
+  assert.strictEqual(checkCollision(t,  0.5, -0.1, balance), false);
+  assert.strictEqual(checkCollision(t,  0.5,  1.1, balance), false);
 });
