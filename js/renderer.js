@@ -141,10 +141,11 @@ function render(gameData, balance) {
   const W = balance.CANVAS_W, H = balance.CANVAS_H;
   const color = _colorForLevel(gameData.currentLevel, PALETTE_RGB);
 
-  // 1) Sky — clearly lighter than the terrain's highlight band
-  const skyR = Math.min(255, (color[0] * 1.5) | 0);
-  const skyG = Math.min(255, (color[1] * 1.5) | 0);
-  const skyB = Math.min(255, (color[2] * 1.5) | 0);
+  // 1) Sky — lighter than the terrain. Multiplier tuned (1.28) to match the
+  // sampled sky/terrain ratio in the Unity reference screenshot.
+  const skyR = Math.min(255, (color[0] * 1.28) | 0);
+  const skyG = Math.min(255, (color[1] * 1.28) | 0);
+  const skyB = Math.min(255, (color[2] * 1.28) | 0);
   ctx.fillStyle = `rgb(${skyR},${skyG},${skyB})`;
   ctx.fillRect(0, 0, W, H);
 

@@ -1,7 +1,7 @@
-const VERSION = 'v0.1.10';
+const VERSION = 'v0.1.11';
 
 const PALETTE_RGB = [
-  [60,  181, 158],   // teal       (#3CB59E)
+  [26,  159, 141],   // teal       (#1A9F8D) — sampled from Unity reference
   [79,  179, 217],   // cyan       (#4FB3D9)
   [156, 123, 194],   // purple     (#9C7BC2)
   [216, 122, 144],   // pink       (#D87A90)

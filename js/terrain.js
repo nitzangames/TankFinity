@@ -44,28 +44,13 @@ function generateTerrain(terrain, levelSection, colorRGB, randomTable, balance) 
   // Reset all alpha to 0 first (cheap loop over Uint8ClampedArray).
   for (let i = 3; i < pixels.length; i += 4) pixels[i] = 0;
 
-  // Fill solid pixels: from heights[col] down to RES-1.
-  // Top 25% of solid (just below the rim) is brightened by LIGHT_FACTOR (the highlight band).
-  const LF = balance.LIGHT_FACTOR;
-  const hiR = Math.min(255, (colorRGB[0] * LF) | 0);
-  const hiG = Math.min(255, (colorRGB[1] * LF) | 0);
-  const hiB = Math.min(255, (colorRGB[2] * LF) | 0);
+  // Fill solid pixels: from heights[col] down to RES-1 with the base palette color.
+  // (Reference Unity build renders terrain as a flat solid color — no highlight band.)
   const loR = colorRGB[0], loG = colorRGB[1], loB = colorRGB[2];
 
   for (let col = 0; col < RES; col++) {
     const top = heights[col] | 0;
-    const colHeight = RES - top;        // total solid rows in this column
-    const highlightEnd = top + ((colHeight / 4) | 0);
-    for (let row = top; row < highlightEnd; row++) {
-      const p = (row * RES + col) * 4;
-      // Gradient: lerp toward base color across the highlight band (matches Unity's ratio walk).
-      const t = (row - top) / Math.max(1, (highlightEnd - top));
-      pixels[p    ] = (hiR * (1 - t) + loR * t) | 0;
-      pixels[p + 1] = (hiG * (1 - t) + loG * t) | 0;
-      pixels[p + 2] = (hiB * (1 - t) + loB * t) | 0;
-      pixels[p + 3] = 255;
-    }
-    for (let row = highlightEnd; row < RES; row++) {
+    for (let row = top; row < RES; row++) {
       const p = (row * RES + col) * 4;
       pixels[p    ] = loR;
       pixels[p + 1] = loG;
