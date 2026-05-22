@@ -192,10 +192,10 @@ function render(gameData, balance) {
   }
 
   // 6) Castles
-  // Castle PNGs are 256x256 squares. Display at 100x100 with the bottom
+  // Castle PNGs are 256x256 squares. Display at 150x150 with the bottom
   // aligned to cs.y (the terrain top surface).
-  const CASTLE_W = 100;
-  const CASTLE_H = 100;
+  const CASTLE_W = 150;
+  const CASTLE_H = 150;
   for (let ti = 0; ti < 2; ti++) {
     const cs = gameData.castle[ti];
     if (!cs.alive) continue;
@@ -219,7 +219,7 @@ function render(gameData, balance) {
     ctx.fillStyle = '#FFFFFF';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '20px BlackOpsTwo';
+    ctx.font = '30px BlackOpsTwo';
     ctx.fillText(String(flagLevel + 1), flagX, flagY);
   }
 

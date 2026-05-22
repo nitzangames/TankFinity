@@ -1,4 +1,4 @@
-const VERSION = 'v0.1.14';
+const VERSION = 'v0.1.15';
 
 const PALETTE_RGB = [
   [26,  159, 141],   // teal       (#1A9F8D) — sampled from Unity reference
@@ -58,7 +58,7 @@ const balance = {
   NUM_DEBRIS: 12,
   DEBRIS_GRAVITY_GENTLE: 600,
   DEBRIS_GRAVITY_FULL: 1500,
-  DEBRIS_VEL_TERMINAL: 1500,
+  DEBRIS_VEL_TERMINAL: 2500,
 
   // Castle tier thresholds (Unity index; displayed level = index + 1)
   CASTLE_TIER_LEVELS: [0, 9, 24, 49],
