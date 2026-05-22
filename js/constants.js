@@ -1,4 +1,4 @@
-const VERSION = 'v0.1.12';
+const VERSION = 'v0.1.13';
 
 const PALETTE_RGB = [
   [26,  159, 141],   // teal       (#1A9F8D) — sampled from Unity reference
@@ -41,11 +41,11 @@ const balance = {
   // ~45° (vx = vy = 400, mag = 566) gives a range of 2*vx*vy/g = 320000/g px
   // — to land near the castle ~675 px away, g ≈ 474. 500 gives a satisfying
   // parabola with room for over/under-shoot.
-  GRAVITY: 500,
+  GRAVITY: 300,
   MAX_BULLETS: 16,
   PREVIEW_DOTS: 8,
   PREVIEW_STEP_FRAMES: 10,
-  AIM_POWER_SCALE: 1.0,
+  AIM_POWER_SCALE: 1.8,
   MAX_DRAG_PX: 800,
   MIN_DRAG_PX: 20,
 

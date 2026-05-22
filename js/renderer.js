@@ -168,7 +168,7 @@ function render(gameData, balance) {
   const tankTurretSprite = RENDERER.sprites.tankTurret;
   const bodyW = 72;
   const bodyH = bodyW * (tankBodySprite.naturalHeight / tankBodySprite.naturalWidth);
-  const turretW = 48;
+  const turretW = 90;
   const turretH = turretW * (tankTurretSprite.naturalHeight / tankTurretSprite.naturalWidth);
   // Pivot of the turret (in source pixels): roughly (8, 13) for a 192x26 sprite
   // — base at the LEFT, vertical center. Scaled to display dims:
@@ -183,7 +183,7 @@ function render(gameData, balance) {
     ctx.drawImage(tankBodySprite, -bodyW / 2, -bodyH, bodyW, bodyH);
     // Turret mounts slightly inside the top of the hull (overlap scaled with sprite size).
     ctx.save();
-    ctx.translate(0, -bodyH + 4);
+    ctx.translate(0, -bodyH * 0.7);
     ctx.rotate(tk.turretAngleRad);
     // Draw so that the turret's left-center pivot sits at the rotation origin.
     ctx.drawImage(tankTurretSprite, -turretPivotX, -turretPivotY, turretW, turretH);
