@@ -66,7 +66,9 @@ function _updateAim(gameData, balance) {
   const ux = dx / mag, uy = dy / mag;
   const tk = gameData.tank[gameData.activeTerrainIdx];
   tk.turretAngleRad = Math.atan2(-uy, -ux);
-  previewTrajectory(gameData, balance, tk.x, tk.y - 38, -ux * clampedMag, -uy * clampedMag);
+  const previewVx = -ux * clampedMag * balance.AIM_POWER_SCALE;
+  const previewVy = -uy * clampedMag * balance.AIM_POWER_SCALE;
+  previewTrajectory(gameData, balance, tk.x, tk.y - 38, previewVx, previewVy);
   gameData.previewVisible = true;
 }
 
