@@ -1,4 +1,4 @@
-const VERSION = 'v0.1.15';
+const VERSION = 'v0.1.16';
 
 const PALETTE_RGB = [
   [26,  159, 141],   // teal       (#1A9F8D) — sampled from Unity reference
@@ -30,6 +30,13 @@ const balance = {
   // Anchor positions (fractional x along terrain, 0..1)
   TANK_X_FRAC: 0.1875,
   CASTLE_X_FRAC: 0.8125,
+
+  // Cannon geometry (must match the turret draw math in renderer.js).
+  // Turret pivot sits TURRET_PIVOT_DY px above tank.y. Cannon barrel extends
+  // CANNON_TIP_LEN px from the pivot along the turret's facing direction.
+  // (bodyH * 0.7 ≈ 22; turretW - turretPivotX = 90 - 3.75 ≈ 86)
+  TURRET_PIVOT_DY: 22,
+  CANNON_TIP_LEN: 86,
 
   // Bullet
   BULLET_RADIUS_PX: 32,

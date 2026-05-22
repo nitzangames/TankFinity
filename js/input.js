@@ -68,7 +68,11 @@ function _updateAim(gameData, balance) {
   tk.turretAngleRad = Math.atan2(-uy, -ux);
   const previewVx = -ux * clampedMag * balance.AIM_POWER_SCALE;
   const previewVy = -uy * clampedMag * balance.AIM_POWER_SCALE;
-  previewTrajectory(gameData, balance, tk.x, tk.y - 38, previewVx, previewVy);
+  // Start preview at the cannon tip (rotated CANNON_TIP_LEN from the turret pivot).
+  const pivotY = tk.y - balance.TURRET_PIVOT_DY;
+  const tipX = tk.x   + balance.CANNON_TIP_LEN * Math.cos(tk.turretAngleRad);
+  const tipY = pivotY + balance.CANNON_TIP_LEN * Math.sin(tk.turretAngleRad);
+  previewTrajectory(gameData, balance, tipX, tipY, previewVx, previewVy);
   gameData.previewVisible = true;
 }
 
@@ -83,7 +87,12 @@ function _attemptFire(gameData, balance) {
   const vx = -ux * clampedMag * balance.AIM_POWER_SCALE;
   let vy = -uy * clampedMag * balance.AIM_POWER_SCALE;
   if (vy > 0) vy = 0;
-  const slot = spawnBullet(gameData, tk.x, tk.y - 38, vx, vy);
+  // Spawn the bullet at the cannon tip, matching the preview origin.
+  const angle = Math.atan2(-uy, -ux);
+  const pivotY = tk.y - balance.TURRET_PIVOT_DY;
+  const tipX = tk.x   + balance.CANNON_TIP_LEN * Math.cos(angle);
+  const tipY = pivotY + balance.CANNON_TIP_LEN * Math.sin(angle);
+  const slot = spawnBullet(gameData, tipX, tipY, vx, vy);
   if (slot === -1) return;
   gameData.shotsThisLevel++;
   _updateHudText(gameData);
