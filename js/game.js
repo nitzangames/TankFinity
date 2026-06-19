@@ -11,11 +11,6 @@ function _gradeSeed(gameData, balance, seed) {
   return classifyHeights(gameData.gradeHeights, balance.TERRAIN_RES).stars;
 }
 
-// "★★★☆☆" for an n-star rating. Called only on level transitions, not per frame.
-function _starsText(n) {
-  return '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n);
-}
-
 // First seed strictly after `afterSeed` whose grade matches the slot's target.
 function _seedForSlot(gameData, balance, slot, afterSeed) {
   const target = targetStarsForSlot(slot);
@@ -44,8 +39,6 @@ function startLevel(gameData, balance) {
 
   // Resolve which seeds back the current level and the upcoming one.
   _deriveSeeds(gameData, balance, gameData.currentLevel);
-  gameData.levelStarsText     = _starsText(_gradeSeed(gameData, balance, gameData.levelSeed));
-  gameData.nextLevelStarsText = _starsText(_gradeSeed(gameData, balance, gameData.nextLevelSeed));
 
   const colorThis = _colorForLevel(gameData.currentLevel, PALETTE_RGB);
   generateTerrain(active, gameData.levelSeed,     colorThis, gameData.randomTable, balance);
@@ -212,10 +205,6 @@ function _destroyCastle(gameData, balance) {
   // same nextLevelSeed in the previous startLevel/scroll, so they stay in sync.)
   gameData.levelSeed = gameData.nextLevelSeed;
   gameData.nextLevelSeed = _seedForSlot(gameData, balance, gameData.currentLevel + 1, gameData.levelSeed);
-  // Difficulty readout: the incoming level inherits the rating we'd queued; grade
-  // the new upcoming level once here (not per frame).
-  gameData.levelStarsText = gameData.nextLevelStarsText;
-  gameData.nextLevelStarsText = _starsText(_gradeSeed(gameData, balance, gameData.nextLevelSeed));
   gameData.currentShots += gameData.shotsThisLevel;
   gameData.shotsThisLevel = 0;
   // Refresh HUD strings now — otherwise "Shots: N +M" stays visible through the
