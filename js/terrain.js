@@ -8,18 +8,27 @@
 // the difficulty grader uses it to score a seed cheaply (skips the 512×512 pass).
 // Match Unity's section loop: ties section 2 height to section 1 (tank shelf)
 // and 7 to 6 (castle).
-function computeHeights(heights, levelSection, randomTable, balance) {
+//
+// joinLeftRow (optional): force the left edge (col 0) to this exact row so the
+// tile butts seamlessly against the tile on its left. The original game tiled
+// because adjacent levels used consecutive seeds (sharing a randomTable boundary
+// index); the difficulty ramp picks non-consecutive seeds, so the left edge must
+// be joined explicitly. Only the first Bezier section (cols 0..SEC) is affected —
+// the interior, and therefore the difficulty grade, is unchanged.
+function computeHeights(heights, levelSection, randomTable, balance, joinLeftRow) {
   const RES = balance.TERRAIN_RES;
   const NUM = balance.NUM_SECTIONS;
   const SEC = RES / NUM;             // pixels per section (64)
   const FIX_LOW = balance.TERRAIN_FIX_LOW;  // [2, 7]
   const FIX_HI  = balance.TERRAIN_FIX_HI;   // [1, 6]
   const startSec = levelSection * NUM;
+  const joinY = (joinLeftRow == null) ? null : (RES - joinLeftRow) / RES;
   let y1 = 0, y4 = 0;
   for (let i = 0; i < NUM; i++) {
     y1 = (i === FIX_LOW[0] || i === FIX_LOW[1])
       ? y1
       : randomTable[(startSec + i)     % randomTable.length];
+    if (i === 0 && joinY != null) y1 = joinY;   // seam-join the left edge
     y4 = (i === FIX_HI[0]  || i === FIX_HI[1])
       ? y1
       : randomTable[(startSec + i + 1) % randomTable.length];
@@ -42,13 +51,13 @@ function computeHeights(heights, levelSection, randomTable, balance) {
   }
 }
 
-function generateTerrain(terrain, levelSection, colorRGB, randomTable, balance) {
+function generateTerrain(terrain, levelSection, colorRGB, randomTable, balance, joinLeftRow) {
   const RES = balance.TERRAIN_RES;
   const pixels = terrain.pixels;
   const heights = terrain.heights;
 
   // Per-column terrain top row via 8 cubic Bezier sections (height field only).
-  computeHeights(heights, levelSection, randomTable, balance);
+  computeHeights(heights, levelSection, randomTable, balance, joinLeftRow);
 
   // Reset all alpha to 0 first (cheap loop over Uint8ClampedArray).
   for (let i = 3; i < pixels.length; i += 4) pixels[i] = 0;
