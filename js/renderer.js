@@ -221,6 +221,16 @@ function render(gameData, balance) {
     ctx.textBaseline = 'middle';
     ctx.font = '30px BlackOpsTwo';
     ctx.fillText(String(flagLevel + 1), flagX, flagY);
+
+    // Difficulty rating for this castle's level, drawn just above the castle.
+    // sans-serif so the ★/☆ glyphs resolve (BlackOpsTwo lacks them).
+    const starsText = ti === gameData.activeTerrainIdx
+      ? gameData.levelStarsText
+      : gameData.nextLevelStarsText;
+    ctx.font = '26px sans-serif';
+    ctx.textBaseline = 'bottom';
+    ctx.fillStyle = '#FFD64A';
+    ctx.fillText(starsText, cs.x, castleTop - 4);
   }
 
   // 7) Bullets (bullet.png is 64x64 square; display 28x28)

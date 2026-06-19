@@ -47,6 +47,10 @@ function allocGameData(balance) {
     levelSeed: 0,
     nextLevelSeed: 0,
     gradeHeights: new Float32Array(balance.TERRAIN_RES), // scratch for grading seeds
+    // Precomputed difficulty star strings for the active + upcoming level, so
+    // the renderer draws them without grading (and allocating) per frame.
+    levelStarsText: '',
+    nextLevelStarsText: '',
 
     terrains: [_allocTerrain(balance.TERRAIN_RES), _allocTerrain(balance.TERRAIN_RES)],
     activeTerrainIdx: 0,
