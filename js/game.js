@@ -1,5 +1,40 @@
 // game.js — drives state transitions each frame.
 
+// --- Difficulty ramp: progression slot → terrain seed ------------------------
+// currentLevel is the player's progression slot (saved; drives color, castle
+// tier, HUD). The terrain SHAPE comes from a separate seed chosen by forward-
+// scanning until a seed grades at the slot's target star rating (difficulty.js).
+
+// Grade a seed cheaply — heights only, no 512×512 pixel fill.
+function _gradeSeed(gameData, balance, seed) {
+  computeHeights(gameData.gradeHeights, seed, gameData.randomTable, balance);
+  return classifyHeights(gameData.gradeHeights, balance.TERRAIN_RES).stars;
+}
+
+// "★★★☆☆" for an n-star rating. Called only on level transitions, not per frame.
+function _starsText(n) {
+  return '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n);
+}
+
+// First seed strictly after `afterSeed` whose grade matches the slot's target.
+function _seedForSlot(gameData, balance, slot, afterSeed) {
+  const target = targetStarsForSlot(slot);
+  return nextMatchingSeed(afterSeed, target, (s) => _gradeSeed(gameData, balance, s)).seed;
+}
+
+// (Re)derive levelSeed + nextLevelSeed for `level` by replaying the forward-scan
+// cursor from slot 0 (it's cumulative). Cheap heights-only grading, a handful of
+// scans per slot; called on (re)start from saved progress, not per frame.
+function _deriveSeeds(gameData, balance, level) {
+  let prev = -1, seed = -1;
+  for (let slot = 0; slot <= level; slot++) {
+    seed = _seedForSlot(gameData, balance, slot, prev);
+    prev = seed;
+  }
+  gameData.levelSeed = seed;
+  gameData.nextLevelSeed = _seedForSlot(gameData, balance, level + 1, seed);
+}
+
 function startLevel(gameData, balance) {
   const ai = gameData.activeTerrainIdx;
   const oi = (ai + 1) % 2;
@@ -7,9 +42,14 @@ function startLevel(gameData, balance) {
   const active = gameData.terrains[ai];
   const next   = gameData.terrains[oi];
 
+  // Resolve which seeds back the current level and the upcoming one.
+  _deriveSeeds(gameData, balance, gameData.currentLevel);
+  gameData.levelStarsText     = _starsText(_gradeSeed(gameData, balance, gameData.levelSeed));
+  gameData.nextLevelStarsText = _starsText(_gradeSeed(gameData, balance, gameData.nextLevelSeed));
+
   const colorThis = _colorForLevel(gameData.currentLevel, PALETTE_RGB);
-  generateTerrain(active, gameData.currentLevel,     colorThis, gameData.randomTable, balance);
-  generateTerrain(next,   gameData.currentLevel + 1, _colorForLevel(gameData.currentLevel + 1, PALETTE_RGB),
+  generateTerrain(active, gameData.levelSeed,     colorThis, gameData.randomTable, balance);
+  generateTerrain(next,   gameData.nextLevelSeed, _colorForLevel(gameData.currentLevel + 1, PALETTE_RGB),
                   gameData.randomTable, balance);
 
   active.worldX = balance.CANVAS_W / 2;
@@ -151,7 +191,7 @@ function _tickScroll(gameData, balance, dt) {
     const oldT = gameData.terrains[oldActive];
     const nextLevel = gameData.currentLevel + 1;
     const color = _colorForLevel(nextLevel, PALETTE_RGB);
-    generateTerrain(oldT, nextLevel, color, gameData.randomTable, balance);
+    generateTerrain(oldT, gameData.nextLevelSeed, color, gameData.randomTable, balance);
     oldT.worldX = gameData.terrains[newActive].worldX + balance.CANVAS_W;
     _placeEntities(gameData, balance, oldActive);
     gameData.castle[oldActive].alive = true;
@@ -166,6 +206,16 @@ function _destroyCastle(gameData, balance) {
   const cs = gameData.castle[ai];
   cs.alive = false;
   gameData.currentLevel++;
+  // Advance the ramp cursor: the level we move to is backed by the seed we had
+  // queued as "next"; queue a fresh next-seed for the upcoming level. (The
+  // off-screen terrain shown after the scroll was already generated from this
+  // same nextLevelSeed in the previous startLevel/scroll, so they stay in sync.)
+  gameData.levelSeed = gameData.nextLevelSeed;
+  gameData.nextLevelSeed = _seedForSlot(gameData, balance, gameData.currentLevel + 1, gameData.levelSeed);
+  // Difficulty readout: the incoming level inherits the rating we'd queued; grade
+  // the new upcoming level once here (not per frame).
+  gameData.levelStarsText = gameData.nextLevelStarsText;
+  gameData.nextLevelStarsText = _starsText(_gradeSeed(gameData, balance, gameData.nextLevelSeed));
   gameData.currentShots += gameData.shotsThisLevel;
   gameData.shotsThisLevel = 0;
   // Refresh HUD strings now — otherwise "Shots: N +M" stays visible through the

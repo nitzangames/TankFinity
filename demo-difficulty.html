@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tankfinity — Terrain difficulty</title>
+<style>
+  @font-face { font-family:'BlackOpsTwo'; src:url('assets/blackops2.ttf') format('truetype'); }
+  body { background:#1A2E2E; color:#E6E6FF; margin:0; padding:24px; font-family:'BlackOpsTwo', sans-serif; }
+  h1 { font-size:24px; margin:0 0 8px; }
+  h2 { font-size:18px; margin:24px 0 12px; color:#FFD64A; }
+  p  { color:#8FA0A0; margin:0 0 12px; font-size:14px; font-family:sans-serif; line-height:1.5; }
+  .legend { color:#8FA0A0; font-size:13px; font-family:sans-serif; margin:0 0 24px; }
+  .legend code { background:#2C4444; padding:2px 6px; border-radius:3px; color:#E6E6FF; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:16px; }
+  .card { background:#243838; border-radius:8px; padding:12px; }
+  .card canvas { width:100%; aspect-ratio:9/16; display:block; background:#3CC4A0; border-radius:4px; }
+  .meta { display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:14px; }
+  .level { color:#E6E6FF; }
+  .diff  { color:#FFD64A; letter-spacing:2px; }
+  .raw   { color:#8FA0A0; font-size:11px; font-family:sans-serif; margin-top:4px; }
+  .none  { color:#8FA0A0; font-family:sans-serif; font-size:14px; }
+</style>
+</head>
+<body>
+<h1>Tankfinity — terrain examples by difficulty</h1>
+<p class="legend">Difficulty by the topological ordering of three points along the terrain:
+<code>H1</code> = tank shelf elevation (col 96),
+<code>H2</code> = highest peak in the middle (cols 192–384),
+<code>H3</code> = castle shelf elevation (col 416).
+Higher row index = lower elevation in the buffer.</p>
+<p class="legend"><b>Magnitude first:</b> a peak within <code>CLOSE_ROWS</code> (currently 40) of a shelf is "close" to it. Close to <b>both</b> shelves → ★★; close to <b>one</b> → ★★★. Otherwise tiers fall to the ordering rules below.</p>
+<p class="legend">
+<b style="color:#FFD64A">★</b> &nbsp; H2 below both shelves AND H1 &lt; H3 — flat/valley middle, tank below the castle (easiest).<br>
+<b style="color:#FFD64A">★★</b> &nbsp; H2 below both shelves AND H1 &gt; H3 — flat/valley middle, tank above the castle; OR a shallow peak close to both shelves.<br>
+<b style="color:#FFD64A">★★★</b> &nbsp; H1 &lt; H2 &lt; H3 (peak above tank, below castle); OR any peak hugging just one shelf.<br>
+<b style="color:#FFD64A">★★★★</b> &nbsp; tall peak above both shelves with the tank elevated (H1 &gt; H3, H2 &gt; H1); OR H3 &lt; H2 &lt; H1 — peak above the castle but below the tank.<br>
+<b style="color:#FFD64A">★★★★★</b> &nbsp; H1 &lt; H3 AND H2 &gt; H3 — tank low, peak above castle (worst).
+</p>
+
+<div id="root"></div>
+
+<script src="js/constants.js"></script>
+<script src="js/game-data.js"></script>
+<script src="js/terrain.js"></script>
+<script src="js/difficulty.js"></script>
+<script>
+(function () {
+  // Grading now lives in js/difficulty.js (shared with the game + ramp demo).
+  function classify(level) {
+    const g = allocGameData(balance);
+    const t = g.terrains[0];
+    generateTerrain(t, level, PALETTE_RGB[0], g.randomTable, balance);
+    const c = classifyHeights(t.heights, balance.TERRAIN_RES);
+    return {
+      stars: c.stars, r1: c.r1, r2: c.r2, r3: c.r3, r2col: c.r2col,
+      heights: new Float32Array(t.heights),
+      pixels: new Uint8ClampedArray(t.pixels),
+    };
+  }
+
+  // Classify all levels 0..199.
+  const N = 200;
+  const buckets = { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [] };
+  for (let i = 0; i < N; i++) {
+    const c = classify(i);
+    buckets[c.stars].push({ level: i, ...c });
+  }
+
+  // Render one card per pick.
+  function renderCard(pick) {
+    const card = document.createElement('div');
+    card.className = 'card';
+
+    const cv = document.createElement('canvas');
+    cv.width = 270;
+    cv.height = 480;
+    const ctx = cv.getContext('2d');
+
+    const c = PALETTE_RGB[0];
+    const skyR = Math.min(255, (c[0] * 1.28) | 0);
+    const skyG = Math.min(255, (c[1] * 1.28) | 0);
+    const skyB = Math.min(255, (c[2] * 1.28) | 0);
+    ctx.fillStyle = `rgb(${skyR},${skyG},${skyB})`;
+    ctx.fillRect(0, 0, cv.width, cv.height);
+
+    const TY = (cv.height - cv.width) / 2;
+    const off = document.createElement('canvas');
+    off.width = balance.TERRAIN_RES;
+    off.height = balance.TERRAIN_RES;
+    off.getContext('2d').putImageData(new ImageData(pick.pixels, balance.TERRAIN_RES, balance.TERRAIN_RES), 0, 0);
+    ctx.drawImage(off, 0, TY, cv.width, cv.width);
+
+    ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
+    ctx.fillRect(0, TY + cv.width, cv.width, cv.height - (TY + cv.width));
+
+    // Annotate the three sample points so the topology is visible.
+    const colToX = (col) => (col / balance.TERRAIN_RES) * cv.width;
+    const rowToY = (row) => TY + (row / balance.TERRAIN_RES) * cv.width;
+    const dot = (x, y, color, label) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1A2E2E';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(label, x, y - 6);
+    };
+    dot(colToX(96),         rowToY(pick.r1), '#FF5A4A', 'H1');
+    if (pick.r2 < balance.TERRAIN_RES) {
+      dot(colToX(pick.r2col), rowToY(pick.r2), '#FFD64A', 'H2');
+    }
+    dot(colToX(416),        rowToY(pick.r3), '#5AC8FF', 'H3');
+
+    card.appendChild(cv);
+
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const lv = document.createElement('span'); lv.className = 'level'; lv.textContent = `Level ${pick.level + 1}`;
+    const diff = document.createElement('span'); diff.className = 'diff';
+    diff.textContent = '★'.repeat(pick.stars) + '☆'.repeat(5 - pick.stars);
+    meta.appendChild(lv); meta.appendChild(diff);
+    card.appendChild(meta);
+
+    const raw = document.createElement('div');
+    raw.className = 'raw';
+    raw.textContent = `rows  H1=${pick.r1.toFixed(0)}  H2=${pick.r2.toFixed(0)}  H3=${pick.r3.toFixed(0)}`;
+    card.appendChild(raw);
+    return card;
+  }
+
+  const root = document.getElementById('root');
+
+  // UNASSIGNED bucket: the "H3 < H2 < H1" levels (peak rises above the castle
+  // but stays below the tank). No tier yet — show ALL of them so they can be
+  // inspected and assigned.
+  if (buckets[0].length) {
+    const h = document.createElement('h2');
+    h.style.color = '#FF5A4A';
+    h.textContent = `UNASSIGNED — H3 < H2 < H1 (tank above castle, bump between shelves)   (${buckets[0].length} of ${N} levels)`;
+    root.appendChild(h);
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+    buckets[0].forEach(p => grid.appendChild(renderCard(p)));  // all of them
+    root.appendChild(grid);
+  }
+
+  // For each star tier, show count + up to 3 example levels.
+  for (let s = 1; s <= 5; s++) {
+    const h = document.createElement('h2');
+    h.textContent = `${'★'.repeat(s)}${'☆'.repeat(5-s)}   (${buckets[s].length} of ${N} levels)`;
+    root.appendChild(h);
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+    if (buckets[s].length === 0) {
+      const none = document.createElement('div');
+      none.className = 'none';
+      none.textContent = 'no levels in this bucket within 0–199';
+      root.appendChild(none);
+      continue;
+    }
+    // Pick first 3 (or fewer).
+    const picks = buckets[s].slice(0, 3);
+    picks.forEach(p => grid.appendChild(renderCard(p)));
+    root.appendChild(grid);
+  }
+})();
+</script>
+</body>
+</html>
