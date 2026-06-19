@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Tankfinity — thumbnail mockups</title>
+<style>
+  @font-face { font-family:'BlackOpsTwo'; src:url('assets/blackops2.ttf') format('truetype'); }
+  body { background:#11201f; margin:0; padding:24px; font-family:sans-serif; color:#ccc; }
+  .row { display:flex; flex-wrap:wrap; gap:24px; }
+  figure { margin:0; }
+  canvas { width:320px; height:320px; border-radius:12px; display:block; background:#000; }
+  figcaption { text-align:center; margin-top:8px; font-size:14px; }
+</style>
+</head>
+<body>
+<div class="row">
+  <figure><canvas id="mock-a" width="512" height="512"></canvas><figcaption>A — Action</figcaption></figure>
+  <figure><canvas id="mock-b" width="512" height="512"></canvas><figcaption>B — Star Hook</figcaption></figure>
+  <figure><canvas id="mock-c" width="512" height="512"></canvas><figcaption>C — Minimal</figcaption></figure>
+  <figure><canvas id="mock-d" width="512" height="512"></canvas><figcaption>D — Hero Logo</figcaption></figure>
+</div>
+
+<script>
+const S = 512;
+const TEAL   = [26,159,141];
+const SKY    = [TEAL[0]*1.3|0, Math.min(255,TEAL[1]*1.3|0), Math.min(255,TEAL[2]*1.3|0)];
+const SKY_TOP= [TEAL[0]*1.5|0, Math.min(255,TEAL[1]*1.45|0), Math.min(255,TEAL[2]*1.45|0)];
+const DARK = '#15302e';
+const GOLD = '#FFD64A';
+const rgb = (a) => `rgb(${a[0]},${a[1]},${a[2]})`;
+
+const ASSETS = {};
+function loadImg(src){ return new Promise(res=>{ const i=new Image(); i.onload=()=>res(i); i.src=src; }); }
+
+function sky(ctx){
+  const g = ctx.createLinearGradient(0,0,0,S);
+  g.addColorStop(0, rgb(SKY_TOP));
+  g.addColorStop(1, rgb(SKY));
+  ctx.fillStyle = g; ctx.fillRect(0,0,S,S);
+}
+
+// A filled hill silhouette via a smooth path. pts = [[x,y],...] across the top.
+function hill(ctx, pts, color){
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], S);
+  ctx.lineTo(pts[0][0], pts[0][1]);
+  for(let i=1;i<pts.length;i++){
+    const [x0,y0]=pts[i-1], [x1,y1]=pts[i];
+    const mx=(x0+x1)/2;
+    ctx.bezierCurveTo(mx,y0, mx,y1, x1,y1);
+  }
+  ctx.lineTo(pts[pts.length-1][0], S);
+  ctx.closePath(); ctx.fill();
+}
+
+function tank(ctx, x, yBottom, bodyW, angleRad){
+  const b = ASSETS.body, t = ASSETS.turret;
+  const bodyH = bodyW * (b.naturalHeight/b.naturalWidth);
+  const turretW = bodyW * (90/72);
+  const turretH = turretW * (t.naturalHeight/t.naturalWidth);
+  const pivX = turretW * (8/192), pivY = turretH * 0.5;
+  ctx.save(); ctx.translate(x, yBottom);
+  ctx.drawImage(b, -bodyW/2, -bodyH, bodyW, bodyH);
+  ctx.save(); ctx.translate(0, -bodyH*0.7); ctx.rotate(angleRad);
+  ctx.drawImage(t, -pivX, -pivY, turretW, turretH); ctx.restore();
+  ctx.restore();
+  return { muzzleAngle: angleRad, pivotY: yBottom - bodyH*0.7 };
+}
+
+function castle(ctx, x, yBottom, size, tier){
+  const c = ASSETS['castle'+tier];
+  ctx.drawImage(c, x-size/2, yBottom-size, size, size);
+}
+
+function star(ctx, cx, cy, r, fill){
+  ctx.beginPath();
+  for(let i=0;i<10;i++){
+    const ang = -Math.PI/2 + i*Math.PI/5;
+    const rad = i%2===0 ? r : r*0.45;
+    ctx[i?'lineTo':'moveTo'](cx+Math.cos(ang)*rad, cy+Math.sin(ang)*rad);
+  }
+  ctx.closePath();
+  ctx.fillStyle = fill; ctx.fill();
+}
+function stars(ctx, cx, cy, n, r){
+  const gap = r*2.15; const startX = cx - gap*(n-1)/2;
+  for(let i=0;i<n;i++){
+    ctx.save(); ctx.shadowColor='rgba(0,0,0,0.35)'; ctx.shadowBlur=6; ctx.shadowOffsetY=2;
+    star(ctx, startX+i*gap, cy, r, GOLD); ctx.restore();
+  }
+}
+
+function dottedArc(ctx, x0,y0, x1,y1, lift){
+  // quadratic arc apex lifted by `lift`
+  const cx=(x0+x1)/2, cy=Math.min(y0,y1)-lift;
+  ctx.fillStyle='rgba(255,255,255,0.9)';
+  for(let t=0;t<=1.0001;t+=1/14){
+    const xa=(1-t)*(1-t)*x0+2*(1-t)*t*cx+t*t*x1;
+    const ya=(1-t)*(1-t)*y0+2*(1-t)*t*cy+t*t*y1;
+    ctx.beginPath(); ctx.arc(xa,ya, 5-2.5*t, 0, 7); ctx.fill();
+  }
+  return [cx,cy];
+}
+
+function explosion(ctx, x, y, r){
+  const g = ctx.createRadialGradient(x,y,0, x,y,r);
+  g.addColorStop(0,'rgba(255,255,255,1)');
+  g.addColorStop(0.35,'rgba(255,214,74,1)');
+  g.addColorStop(0.7,'rgba(255,120,40,0.9)');
+  g.addColorStop(1,'rgba(255,120,40,0)');
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
+  // a few spikes
+  ctx.fillStyle='rgba(255,200,90,0.85)';
+  for(let i=0;i<8;i++){ const a=i*Math.PI/4; ctx.save(); ctx.translate(x,y); ctx.rotate(a);
+    ctx.beginPath(); ctx.moveTo(r*0.6,0); ctx.lineTo(r*1.25,-6); ctx.lineTo(r*1.25,6); ctx.fill(); ctx.restore(); }
+}
+
+function bannerTitle(ctx, text, y, h, fs){
+  ctx.save();
+  ctx.fillStyle='rgba(21,48,46,0.9)';
+  ctx.fillRect(0,y,S,h);
+  ctx.fillStyle=GOLD; ctx.fillRect(0,y,S,5); ctx.fillRect(0,y+h-5,S,5);
+  ctx.fillStyle='#fff'; ctx.font=`${fs}px BlackOpsTwo`; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(text, S/2, y+h/2+2);
+  ctx.restore();
+}
+
+// ---- Variant A: Action ------------------------------------------------------
+function drawA(ctx){
+  sky(ctx);
+  hill(ctx, [[-20,360],[120,300],[200,355],[330,250],[430,300],[540,250]], rgb([TEAL[0]*0.82|0,TEAL[1]*0.82|0,TEAL[2]*0.82|0]));
+  hill(ctx, [[-20,420],[110,360],[230,430],[360,330],[470,380],[540,360]], rgb(TEAL));
+  const t = tank(ctx, 110, 362, 92, -0.62);
+  castle(ctx, 380, 332, 150, 1);
+  const px = 110 + Math.cos(-0.62)*70, py = t.pivotY + Math.sin(-0.62)*70;
+  dottedArc(ctx, px, py, 372, 300, 150);
+  ctx.drawImage(ASSETS.bullet, 250-16, 196-16, 32, 32);
+  explosion(ctx, 380, 320, 46);
+  bannerTitle(ctx, 'TANKFINITY', 404, 84, 60);
+}
+
+// ---- Variant B: Star Hook ---------------------------------------------------
+function drawB(ctx){
+  sky(ctx);
+  hill(ctx, [[-20,380],[140,330],[280,380],[420,330],[540,360]], rgb([TEAL[0]*0.82|0,TEAL[1]*0.82|0,TEAL[2]*0.82|0]));
+  hill(ctx, [[-20,440],[120,395],[260,450],[400,370],[540,410]], rgb(TEAL));
+  tank(ctx, 120, 397, 84, -0.5);
+  castle(ctx, 392, 372, 150, 7);
+  stars(ctx, 392, 250, 5, 26);
+  // aim line
+  ctx.strokeStyle='rgba(255,255,255,0.85)'; ctx.lineWidth=5; ctx.setLineDash([2,12]); ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(150,360); ctx.lineTo(330,300); ctx.stroke(); ctx.setLineDash([]);
+  bannerTitle(ctx, 'TANKFINITY', 412, 80, 58);
+}
+
+// ---- Variant C: Minimal -----------------------------------------------------
+function drawC(ctx){
+  // flat two-tone
+  const g = ctx.createLinearGradient(0,0,0,S);
+  g.addColorStop(0, rgb(SKY_TOP)); g.addColorStop(1, rgb(SKY));
+  ctx.fillStyle=g; ctx.fillRect(0,0,S,S);
+  hill(ctx, [[-20,400],[160,350],[340,400],[540,360]], rgb([TEAL[0]*0.9|0,TEAL[1]*0.9|0,TEAL[2]*0.9|0]));
+  hill(ctx, [[-20,470],[150,430],[360,475],[540,440]], rgb(TEAL));
+  tank(ctx, 130, 432, 70, -0.42);
+  castle(ctx, 400, 440, 120, 4);
+  // big centered wordmark
+  ctx.save();
+  ctx.font='72px BlackOpsTwo'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.lineWidth=10; ctx.strokeStyle='rgba(21,48,46,0.55)'; ctx.strokeText('TANKFINITY',S/2,200);
+  ctx.fillStyle='#fff'; ctx.fillText('TANKFINITY',S/2,200);
+  ctx.fillStyle=GOLD; ctx.font='26px BlackOpsTwo'; ctx.fillText('ARTILLERY DUEL',S/2,250);
+  ctx.restore();
+}
+
+// ---- Variant D: Hero Logo ---------------------------------------------------
+function drawD(ctx){
+  sky(ctx);
+  // distant hill + small castle
+  hill(ctx, [[260,330],[360,300],[460,330],[560,310]], rgb([TEAL[0]*0.8|0,TEAL[1]*0.8|0,TEAL[2]*0.8|0]));
+  castle(ctx, 430, 332, 92, 12);
+  // foreground hill + big hero tank
+  hill(ctx, [[-20,470],[180,410],[420,470],[560,430]], rgb(TEAL));
+  tank(ctx, 175, 432, 210, -0.72);
+  stars(ctx, 175, 250, 5, 15);
+  // big top title
+  ctx.save();
+  ctx.textAlign='center';
+  ctx.font='86px BlackOpsTwo'; ctx.textBaseline='alphabetic';
+  ctx.lineWidth=12; ctx.strokeStyle=DARK; ctx.strokeText('TANK',S/2,110);
+  ctx.fillStyle='#fff'; ctx.fillText('TANK',S/2,110);
+  ctx.lineWidth=12; ctx.strokeStyle=DARK; ctx.strokeText('FINITY',S/2,190);
+  ctx.fillStyle=GOLD; ctx.fillText('FINITY',S/2,190);
+  ctx.restore();
+}
+
+window.__drawn = (async () => {
+  await document.fonts.load('60px BlackOpsTwo');
+  [ASSETS.body, ASSETS.turret, ASSETS.bullet,
+   ASSETS.castle1, ASSETS.castle4, ASSETS.castle7, ASSETS.castle12] = await Promise.all([
+    loadImg('assets/tank-body.png'), loadImg('assets/tank-turret.png'), loadImg('assets/bullet.png'),
+    loadImg('assets/castle-1.png'), loadImg('assets/castle-4.png'),
+    loadImg('assets/castle-7.png'), loadImg('assets/castle-12.png'),
+  ]);
+  drawA(document.getElementById('mock-a').getContext('2d'));
+  drawB(document.getElementById('mock-b').getContext('2d'));
+  drawC(document.getElementById('mock-c').getContext('2d'));
+  drawD(document.getElementById('mock-d').getContext('2d'));
+  return true;
+})();
+</script>
+</body>
+</html>
