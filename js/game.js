@@ -42,8 +42,10 @@ function startLevel(gameData, balance) {
 
   const colorThis = _colorForLevel(gameData.currentLevel, PALETTE_RGB);
   generateTerrain(active, gameData.levelSeed,     colorThis, gameData.randomTable, balance);
+  // Join the upcoming tile's left edge to the active tile's right edge so the
+  // scroll transition has no seam (seeds aren't consecutive — see computeHeights).
   generateTerrain(next,   gameData.nextLevelSeed, _colorForLevel(gameData.currentLevel + 1, PALETTE_RGB),
-                  gameData.randomTable, balance);
+                  gameData.randomTable, balance, active.heights[balance.TERRAIN_RES - 1]);
 
   active.worldX = balance.CANVAS_W / 2;
   next.worldX   = balance.CANVAS_W * 1.5;
@@ -184,7 +186,10 @@ function _tickScroll(gameData, balance, dt) {
     const oldT = gameData.terrains[oldActive];
     const nextLevel = gameData.currentLevel + 1;
     const color = _colorForLevel(nextLevel, PALETTE_RGB);
-    generateTerrain(oldT, gameData.nextLevelSeed, color, gameData.randomTable, balance);
+    // New upcoming tile butts against the tile that just became active — join
+    // its left edge to that tile's right edge to keep the next scroll seamless.
+    const joinRow = gameData.terrains[newActive].heights[balance.TERRAIN_RES - 1];
+    generateTerrain(oldT, gameData.nextLevelSeed, color, gameData.randomTable, balance, joinRow);
     oldT.worldX = gameData.terrains[newActive].worldX + balance.CANVAS_W;
     _placeEntities(gameData, balance, oldActive);
     gameData.castle[oldActive].alive = true;
