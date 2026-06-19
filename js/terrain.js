@@ -3,17 +3,17 @@
 // Pixel layout: [row * RES + col] * 4 + {0:R, 1:G, 2:B, 3:A}  — row-major, matches ImageData.
 // `heights[col]` stores the row index of the topmost solid pixel (smaller = higher).
 
-function generateTerrain(terrain, levelSection, colorRGB, randomTable, balance) {
+// Per-column terrain top row (0..RES) via 8 cubic Bezier sections — the height
+// field only, no pixel fill. generateTerrain uses this before its solid fill;
+// the difficulty grader uses it to score a seed cheaply (skips the 512×512 pass).
+// Match Unity's section loop: ties section 2 height to section 1 (tank shelf)
+// and 7 to 6 (castle).
+function computeHeights(heights, levelSection, randomTable, balance) {
   const RES = balance.TERRAIN_RES;
   const NUM = balance.NUM_SECTIONS;
   const SEC = RES / NUM;             // pixels per section (64)
   const FIX_LOW = balance.TERRAIN_FIX_LOW;  // [2, 7]
   const FIX_HI  = balance.TERRAIN_FIX_HI;   // [1, 6]
-  const pixels = terrain.pixels;
-  const heights = terrain.heights;
-
-  // Compute per-column terrain top row (0..RES) via 8 cubic Bezier sections.
-  // Match Unity's section loop: ties section 2 height to section 1 (tank shelf) and 7 to 6 (castle).
   const startSec = levelSection * NUM;
   let y1 = 0, y4 = 0;
   for (let i = 0; i < NUM; i++) {
@@ -40,6 +40,15 @@ function generateTerrain(terrain, levelSection, colorRGB, randomTable, balance) 
       heights[x] = colTopRow;
     }
   }
+}
+
+function generateTerrain(terrain, levelSection, colorRGB, randomTable, balance) {
+  const RES = balance.TERRAIN_RES;
+  const pixels = terrain.pixels;
+  const heights = terrain.heights;
+
+  // Per-column terrain top row via 8 cubic Bezier sections (height field only).
+  computeHeights(heights, levelSection, randomTable, balance);
 
   // Reset all alpha to 0 first (cheap loop over Uint8ClampedArray).
   for (let i = 3; i < pixels.length; i += 4) pixels[i] = 0;
@@ -194,5 +203,5 @@ function dropSand(terrain, balance) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { generateTerrain, recomputeHeights, getYForX, checkCollision, explode, tickFire, dropSand };
+  module.exports = { computeHeights, generateTerrain, recomputeHeights, getYForX, checkCollision, explode, tickFire, dropSand };
 }

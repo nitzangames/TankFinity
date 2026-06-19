@@ -40,6 +40,14 @@ function allocGameData(balance) {
     currentShots: 0,
     shotsThisLevel: 0,
 
+    // Terrain seed feeding generateTerrain is DECOUPLED from currentLevel: the
+    // difficulty ramp forward-scans seeds so each level matches a target star
+    // rating (see difficulty.js). These two hold the seeds for the active level
+    // and the upcoming one; both are derived from currentLevel in startLevel.
+    levelSeed: 0,
+    nextLevelSeed: 0,
+    gradeHeights: new Float32Array(balance.TERRAIN_RES), // scratch for grading seeds
+
     terrains: [_allocTerrain(balance.TERRAIN_RES), _allocTerrain(balance.TERRAIN_RES)],
     activeTerrainIdx: 0,
     randomTable: _buildRandomTable(),

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tankfinity — difficulty ramp</title>
+<style>
+  @font-face { font-family:'BlackOpsTwo'; src:url('assets/blackops2.ttf') format('truetype'); }
+  body { background:#1A2E2E; color:#E6E6FF; margin:0; padding:24px; font-family:'BlackOpsTwo', sans-serif; }
+  h1 { font-size:24px; margin:0 0 8px; }
+  p  { color:#8FA0A0; margin:0 0 12px; font-size:14px; font-family:sans-serif; line-height:1.5; }
+  p code { background:#2C4444; padding:2px 6px; border-radius:3px; color:#E6E6FF; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:12px; }
+  .card { background:#243838; border-radius:8px; padding:10px; }
+  .card.cycstart { outline:2px solid #FFD64A; }
+  .card canvas { width:100%; aspect-ratio:9/16; display:block; background:#3CC4A0; border-radius:4px; }
+  .slot { font-size:13px; color:#8FA0A0; margin-top:6px; }
+  .diff { color:#FFD64A; letter-spacing:1px; font-size:14px; }
+  .miss { color:#FF5A4A; }
+  .raw  { color:#8FA0A0; font-size:11px; font-family:sans-serif; margin-top:3px; }
+</style>
+</head>
+<body>
+<h1>Tankfinity — difficulty ramp (what the game will actually serve)</h1>
+<p>Target cycle <code id="cyc"></code> repeating forever. For each slot the game forward-scans seeds until it finds one whose grade matches the target (see <code>demo-difficulty.html</code> for the grading rules). Cycle starts are outlined in <b style="color:#FFD64A">yellow</b>; a red star row means the exact target couldn't be found and the closest tier was used.</p>
+
+<div id="root"></div>
+
+<script src="js/constants.js"></script>
+<script src="js/game-data.js"></script>
+<script src="js/terrain.js"></script>
+<script src="js/difficulty.js"></script>
+<script>
+(function () {
+  const SLOTS = 35;            // how many levels to preview (5 cycles)
+  const RES = balance.TERRAIN_RES;
+  document.getElementById('cyc').textContent = '[' + DIFFICULTY_CYCLE.join(', ') + ']';
+
+  // Shared scratch terrain + grader (same path the game will use).
+  const g = allocGameData(balance);
+  const t = g.terrains[0];
+  function genGrade(seed) {
+    generateTerrain(t, seed, PALETTE_RGB[0], g.randomTable, balance);
+    return classifyHeights(t.heights, RES);
+  }
+  const gradeSeed = (seed) => genGrade(seed).stars;
+
+  // Walk the forward-scan ramp, capturing pixels for each chosen seed.
+  const seq = [];
+  let cursor = -1;
+  for (let slot = 0; slot < SLOTS; slot++) {
+    const target = targetStarsForSlot(slot);
+    const pick = nextMatchingSeed(cursor, target, gradeSeed, 5000);
+    cursor = pick.seed;
+    const c = genGrade(pick.seed);   // regenerate chosen seed to grab its pixels
+    seq.push({
+      slot, target, seed: pick.seed, stars: c.stars, matched: pick.matched,
+      r1: c.r1, r2: c.r2, r3: c.r3, r2col: c.r2col,
+      pixels: new Uint8ClampedArray(t.pixels),
+    });
+  }
+
+  function renderCard(p) {
+    const card = document.createElement('div');
+    card.className = 'card' + (p.slot % DIFFICULTY_CYCLE.length === 0 ? ' cycstart' : '');
+
+    const cv = document.createElement('canvas');
+    cv.width = 180; cv.height = 320;
+    const ctx = cv.getContext('2d');
+    const col = PALETTE_RGB[0];
+    ctx.fillStyle = `rgb(${Math.min(255,col[0]*1.28|0)},${Math.min(255,col[1]*1.28|0)},${Math.min(255,col[2]*1.28|0)})`;
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    const TY = (cv.height - cv.width) / 2;
+    const off = document.createElement('canvas'); off.width = RES; off.height = RES;
+    off.getContext('2d').putImageData(new ImageData(p.pixels, RES, RES), 0, 0);
+    ctx.drawImage(off, 0, TY, cv.width, cv.width);
+    ctx.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
+    ctx.fillRect(0, TY + cv.width, cv.width, cv.height - (TY + cv.width));
+    // sample dots
+    const colToX = (c) => (c / RES) * cv.width;
+    const rowToY = (r) => TY + (r / RES) * cv.width;
+    const dot = (x, y, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI*2); ctx.fill(); };
+    dot(colToX(96), rowToY(p.r1), '#FF5A4A');
+    if (p.r2 < RES) dot(colToX(p.r2col), rowToY(p.r2), '#FFD64A');
+    dot(colToX(416), rowToY(p.r3), '#5AC8FF');
+    card.appendChild(cv);
+
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+    slot.textContent = `Level ${p.slot + 1} · seed ${p.seed}`;
+    card.appendChild(slot);
+
+    const diff = document.createElement('div');
+    diff.className = 'diff' + (p.matched ? '' : ' miss');
+    diff.textContent = '★'.repeat(p.stars) + '☆'.repeat(5 - p.stars) + (p.matched ? '' : '  (closest)');
+    card.appendChild(diff);
+
+    const raw = document.createElement('div');
+    raw.className = 'raw';
+    raw.textContent = `target ${p.target}★ · rows H1=${p.r1.toFixed(0)} H2=${p.r2.toFixed(0)} H3=${p.r3.toFixed(0)}`;
+    card.appendChild(raw);
+    return card;
+  }
+
+  const root = document.getElementById('root');
+  const grid = document.createElement('div');
+  grid.className = 'grid';
+  seq.forEach(p => grid.appendChild(renderCard(p)));
+  root.appendChild(grid);
+})();
+</script>
+</body>
+</html>
